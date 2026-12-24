@@ -9,7 +9,7 @@ disable-model-invocation: true
 1. Read `docs/rules/commit.md` and `docs/rules/github-flow.md`.
 2. Inspect the current branch, status, staged and unstaged diffs, and untracked files. Identify the changes belonging to the requested task. Preserve unrelated work and keep secrets out of commits.
 3. If on `main`, create a descriptive task branch from the current state before committing.
-4. Review the selected changes and available verification results. Follow the repository's verification guidance. Report checks that failed or were not run. Distinguish results supplied by the user from checks run in this session.
+4. Review the selected changes and available verification results. Run `pnpm format:check` before committing. If Prettier reports issues in files belonging to the task, run `pnpm exec prettier --write` on those files, review the diff and repeat `pnpm format:check`. Report issues in unrelated files without modifying them. Follow the repository's verification guidance and distinguish user-reported results from checks run in this session.
 5. Group the changes into logical steps. Create one commit per step, staging only the changes for that step.
 6. Use Conventional Commits with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`. Keep the subject at most 72 characters and use the imperative mood. Add a body only when it explains why the change was made.
 7. After all commits are created, push the current task branch. If it has no upstream, use `git push -u origin HEAD`. Otherwise, use `git push`. Never force push. Report a rejected push and its reason.
