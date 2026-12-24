@@ -1,0 +1,36 @@
+---
+name: commit
+description: Create a focused Git commit and prepare a pull request description for Web Access Monitor. Use when the user explicitly requests a commit or invokes the commit skill.
+disable-model-invocation: true
+---
+
+# Commit
+
+1. Read `docs/rules/commit.md` and `docs/rules/github-flow.md`.
+2. Inspect the current branch, status, staged and unstaged diffs, and untracked files. Identify the changes belonging to the requested task. Preserve unrelated work and keep secrets out of commits.
+3. If on `main`, create a descriptive task branch from the current state before committing.
+4. Review the selected changes and available verification results. Run `pnpm format:check` before committing. If Prettier reports issues in files belonging to the task, run `pnpm exec prettier --write` on those files, review the diff and repeat `pnpm format:check`. Report issues in unrelated files without modifying them. Follow the repository's verification guidance and distinguish user-reported results from checks run in this session.
+5. Group the changes into logical steps. Create one commit per step, staging only the changes for that step.
+6. Use Conventional Commits with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`. Keep the subject at most 72 characters and use the imperative mood. Add a body only when it explains why the change was made.
+7. After all commits are created, push the current task branch. If it has no upstream, use `git push -u origin HEAD`. Otherwise, use `git push`. Never force push. Report a rejected push and its reason.
+8. Report the commit hashes and branch.
+9. Prepare the PR title and description in the chat using the format below. Create a PR only when the user authorizes it.
+
+## PR description
+
+Use the language of the user's request unless they specify otherwise.
+
+```markdown
+## Summary
+
+[Briefly describe the feature or bug fix and its effect.]
+
+## Changes
+
+- [Describe each meaningful change.]
+
+## Verification
+
+- [List checks and tests with their actual results.]
+- [Mention checks not run or failures, if any.]
+```
