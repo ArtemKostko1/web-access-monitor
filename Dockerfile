@@ -29,7 +29,7 @@ CMD ["pnpm", "--filter", "frontend", "dev"]
 FROM workspace AS backend-build
 RUN --mount=type=cache,id=web-access-monitor-pnpm,target=/pnpm/store \
     pnpm exec turbo run build --filter=backend \
-    && pnpm --filter backend --prod deploy --legacy /deploy/backend
+    && pnpm --filter backend --prod deploy /deploy/backend
 
 FROM workspace AS frontend-build
 RUN pnpm exec turbo run build --filter=frontend
