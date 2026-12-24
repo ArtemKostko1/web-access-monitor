@@ -27,7 +27,6 @@ apps/
       main.tsx
 Dockerfile                   # Стадии dev, build и production для приложений
 compose.yaml                 # PostgreSQL и production-сборки приложений
-compose.dev.yaml             # Переопределения для разработки в контейнерах
 pnpm-workspace.yaml
 turbo.json
 ```
@@ -39,7 +38,7 @@ turbo.json
 - Node.js 24 LTS (от 24.15). Версия для Docker указана в `.node-version`.
 - pnpm 10.28.2, как указано в `packageManager`.
 - PostgreSQL 17 для локального запуска backend. Базу можно запустить через Compose или использовать доступный экземпляр PostgreSQL.
-- Docker Engine и Docker Compose 2.22+ для запуска в контейнерах и режима Watch.
+- Docker Engine и Docker Compose 2.22+ для запуска в контейнерах.
 
 Версии пакетов зафиксированы в `pnpm-lock.yaml`. Требования к среде и интеграциям описаны в документации [NestJS](https://docs.nestjs.com/first-steps), [Prisma 7](https://www.prisma.io/docs/orm/v7/reference/system-requirements), [Vite](https://vite.dev/guide/), [Mantine](https://mantine.dev/guides/vite/), [RTK Query](https://redux.js.org/toolkit/rtk-query/overview), [typescript-eslint](https://typescript-eslint.io/users/dependency-versions/), [Turborepo](https://turborepo.dev/docs/reference/configuration) и [pnpm](https://pnpm.io/workspaces).
 
@@ -79,11 +78,7 @@ docker compose down
 
 Compose собирает отдельные production-образы NestJS и Nginx и сохраняет данные PostgreSQL в именованном томе `postgres-data`. Порты по умолчанию совпадают с локальным запуском.
 
-Для разработки выполните команду ниже. Compose синхронизирует изменения в `src` с контейнерами. После изменений зависимостей или конфигурации перезапустите команду с `--build`.
-
-```bash
-docker compose -f compose.yaml -f compose.dev.yaml up --build --watch
-```
+Для разработки приложений локально используйте `pnpm dev`, оставив PostgreSQL в контейнере.
 
 ## Проверки
 
@@ -94,7 +89,6 @@ pnpm typecheck
 pnpm build
 pnpm --filter backend db:validate
 docker compose config --quiet
-docker compose -f compose.yaml -f compose.dev.yaml config --quiet
 ```
 
 Для форматирования используйте `pnpm format`. Команды `lint`, `typecheck` и `build` запускают задачи приложений через Turborepo. `typecheck` проверяет типы без записи файлов.
