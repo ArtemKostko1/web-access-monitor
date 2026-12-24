@@ -1,7 +1,6 @@
 ---
 name: commit
-description: Create a focused Git commit and prepare a pull request description for Web Access Monitor. Use when the user explicitly requests a commit or invokes the commit skill.
-disable-model-invocation: true
+description: Create a focused Git commit and prepare a pull request description for Web Access Monitor. Use when the user requests a commit or confirms that the pull request has been created. On PR confirmation, follow the cleanup steps.
 ---
 
 # Commit
@@ -34,3 +33,10 @@ Use the language of the user's request unless they specify otherwise.
 - [List checks and tests with their actual results.]
 - [Mention checks not run or failures, if any.]
 ```
+
+## After the user confirms the PR is created
+
+1. Record the current task branch and verify that its latest commit is present on `origin` and the working tree is clean.
+2. Switch to `main` with `git switch main` and update it using `git pull --ff-only`.
+3. Run `git fetch --prune origin` to remove stale remote tracking references.
+4. Delete the recorded local task branch using `git branch -d <branch>`. If Git refuses or the remote branch no longer contains the commits, keep the branch and report the reason. Never force delete it.

@@ -9,6 +9,7 @@ Read the component's `AGENTS.md` before working in it. An implementation agent a
 
 ## Documentation routes
 
+- Domain terminology: [glossary](docs/GLOSSARY.md).
 - Architecture or component boundaries: [architecture](docs/architecture.md).
 - Branches, pull requests or CI: [GitHub Flow](docs/rules/github-flow.md).
 - Creating a commit: [commit rules](docs/rules/commit.md).

@@ -31,7 +31,7 @@ pnpm-workspace.yaml
 turbo.json
 ```
 
-Будущие модули NestJS размещаются в `apps/backend/src/modules/<имя>`. Для доступа к БД импортируйте `DatabaseModule` в модуль и внедрите `DatabaseService` через конструктор провайдера. Сервис предоставляет Prisma Client и проверяет соединение при запуске. Для текущей схемы миграции не требуются.
+Будущие модули NestJS размещаются в `apps/backend/src/modules/<имя>`. Для доступа к БД импортируйте `DatabaseModule` в модуль и внедрите `DatabaseService` через конструктор провайдера. Сервис предоставляет Prisma Client и проверяет соединение при запуске.
 
 ## Зависимости
 
@@ -58,6 +58,8 @@ Backend и Vite читают корневой `.env` при запуске из 
 ```bash
 pnpm install --frozen-lockfile
 docker compose up -d --wait postgres
+pnpm --filter backend exec prisma migrate deploy
+pnpm --filter backend exec prisma db execute --file prisma/seeds/admin.sql
 pnpm dev
 ```
 
@@ -71,6 +73,9 @@ Frontend доступен по адресу [http://127.0.0.1:5173](http://127.0
 
 ```bash
 docker compose config --quiet
+docker compose up -d --wait postgres
+pnpm --filter backend exec prisma migrate deploy
+pnpm --filter backend exec prisma db execute --file prisma/seeds/admin.sql
 docker compose up --build --wait
 docker compose logs backend
 docker compose down
@@ -92,3 +97,22 @@ docker compose config --quiet
 ```
 
 Для форматирования используйте `pnpm format`. Команды `lint`, `typecheck` и `build` запускают задачи приложений через Turborepo. `typecheck` проверяет типы без записи файлов.
+
+## Авторизация и OpenAPI
+
+Перед запуском задайте в `.env` случайный `JWT_SECRET` длиной не менее 32 символов. Например, в PowerShell можно получить значение командой `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Не публикуйте секрет.
+
+Примените миграции из корня репозитория:
+
+```bash
+pnpm --filter backend exec prisma migrate deploy
+pnpm --filter backend exec prisma db execute --file prisma/seeds/admin.sql
+```
+
+SQL создаёт администратора `ArtemKV` с паролем `admin111`, если username отсутствует. Это учебные начальные учётные данные. Для реального развёртывания замените пароль и не используйте этот seed в открытой среде.
+
+Вход выполняется через `POST /api/auth/login` с полями `username` и `password`. Access token действует 15 минут, refresh token — 24 часа. `POST /api/auth/refresh` принимает `refreshToken` и выдаёт новую пару. Предыдущий refresh token становится недействительным. `POST /api/auth/logout` отзывает переданный refresh token. Уже выданный access token действует до истечения срока, если пользователь не заблокирован.
+
+Администратор управляет учётными записями через `/api/users`. Для защищённых запросов передавайте `Authorization: Bearer <accessToken>`.
+
+Swagger UI доступен по адресу [http://127.0.0.1:3000/api/swagger](http://127.0.0.1:3000/api/swagger), JSON — по адресу [http://127.0.0.1:3000/api/swagger-json](http://127.0.0.1:3000/api/swagger-json). Версии для чтения человеком и агентом находятся в [docs/swagger](docs/swagger/). После изменения API выполните `pnpm --filter backend swagger:generate`.

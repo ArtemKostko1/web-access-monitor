@@ -1,0 +1,254 @@
+openapi: 3.0.0
+paths:
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPairDto"
+        "400":
+          description: ""
+        "401":
+          description: ""
+      summary: Вход по имени пользователя и паролю
+      tags: &a1
+        - Авторизация
+  /api/auth/refresh:
+    post:
+      description: Предыдущий refresh token становится недействительным.
+      operationId: AuthController_refresh
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPairDto"
+        "400":
+          description: ""
+        "401":
+          description: ""
+      summary: Обновить пару токенов
+      tags: *a1
+  /api/auth/logout:
+    post:
+      description: Выданный access token действует до истечения срока.
+      operationId: AuthController_logout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+        "401":
+          description: ""
+      summary: Отозвать refresh token
+      tags: *a1
+  /api/users:
+    get:
+      description: Требуется роль ADMIN.
+      operationId: UsersController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserDto"
+        "401": &a2
+          description: ""
+        "403": &a3
+          description: ""
+      security: &a4
+        - access-token: []
+      summary: Получить список учётных записей
+      tags: &a5
+        - Пользователи
+    post:
+      description: Требуется роль ADMIN.
+      operationId: UsersController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: ""
+        "401": *a2
+        "403": *a3
+        "409":
+          description: ""
+      security: *a4
+      summary: Создать учётную запись
+      tags: *a5
+  /api/users/{id}/blocked:
+    patch:
+      description: Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.
+      operationId: UsersController_setBlocked
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetBlockedDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: ""
+        "401": *a2
+        "403": *a3
+        "404":
+          description: ""
+      security: *a4
+      summary: Заблокировать или возобновить доступ
+      tags: *a5
+info:
+  title: Web Access Monitor API
+  description: Серверный API мониторинга и ограничения доступа
+  version: 1.0.0
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    access-token:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    LoginDto:
+      type: object
+      properties:
+        username:
+          type: string
+          example: ArtemKV
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 72
+      required:
+        - username
+        - password
+    TokenPairDto:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+      required:
+        - accessToken
+        - refreshToken
+    RefreshDto:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+      required:
+        - refreshToken
+    Role:
+      type: string
+      enum:
+        - ADMIN
+        - ANALYST
+        - EMPLOYEE
+    UserDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        username:
+          type: string
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+        blocked:
+          type: boolean
+      required:
+        - id
+        - username
+        - role
+        - blocked
+    CreateUserDto:
+      type: object
+      properties:
+        username:
+          type: string
+          example: employee01
+          pattern: ^[a-zA-Z0-9._-]{3,64}$
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 72
+          description: Не более 72 байт UTF-8
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+      required:
+        - username
+        - password
+        - role
+    SetBlockedDto:
+      type: object
+      properties:
+        blocked:
+          type: boolean
+      required:
+        - blocked

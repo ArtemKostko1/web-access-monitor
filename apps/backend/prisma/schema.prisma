@@ -6,3 +6,37 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum RoleCode {
+  ADMIN
+  ANALYST
+  EMPLOYEE
+}
+
+model Role {
+  id    Int      @id @default(autoincrement())
+  code  RoleCode @unique
+  users User[]
+}
+
+model User {
+  id              Int              @id @default(autoincrement())
+  username        String           @unique @db.VarChar(64)
+  passwordHash    String
+  roleId          Int
+  role            Role             @relation(fields: [roleId], references: [id])
+  blocked         Boolean          @default(false)
+  refreshSessions RefreshSession[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model RefreshSession {
+  id        String   @id @db.Uuid
+  userId    Int
+  tokenHash String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

@@ -28,6 +28,7 @@ services:
       target: backend-production
     container_name: web-access-monitor-backend
     environment:
+      JWT_SECRET: ${JWT_SECRET:-}
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: '3000'
       POSTGRES_HOST: postgres
