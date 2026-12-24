@@ -2,6 +2,7 @@ packages:
   - apps/*
 
 strictPeerDependencies: true
+injectWorkspacePackages: true
 
 onlyBuiltDependencies:
   - '@prisma/engines'
