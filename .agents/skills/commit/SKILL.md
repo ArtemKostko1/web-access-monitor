@@ -22,12 +22,15 @@ Use the language of the user's request unless they specify otherwise.
 
 ```markdown
 ## Summary
+
 [Briefly describe the feature or bug fix and its effect.]
 
 ## Changes
+
 - [Describe each meaningful change.]
 
 ## Verification
+
 - [List checks and tests with their actual results.]
 - [Mention checks not run or failures, if any.]
 ```
