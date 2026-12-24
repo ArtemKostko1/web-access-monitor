@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/*.tsbuildinfo
+apps/backend/src/generated/prisma
+.git
+**/.env
+**/.env.*
