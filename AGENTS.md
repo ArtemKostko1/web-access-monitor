@@ -19,5 +19,3 @@ Read the component's `AGENTS.md` before working in it. An implementation agent a
 - Docker, environment or workspace changes: [tooling guide](docs/technology/tooling.md).
 
 Read only the routes relevant to the task. Resolve conflicts between specifications and code with the task owner before changing behavior. Create commits, push or merge only when authorized.
-
-
