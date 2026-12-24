@@ -1,8 +1,9 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { serverAddress } from './config/environment.js';
+import { setupSwagger } from './swagger.js';
 
 async function bootstrap(): Promise<void> {
   const { host, port } = serverAddress();
@@ -10,6 +11,14 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
   app.setGlobalPrefix('api');
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  setupSwagger(app);
   await app.listen(port, host);
   Logger.log(`Listening on ${await app.getUrl()}`, 'Bootstrap');
 }
