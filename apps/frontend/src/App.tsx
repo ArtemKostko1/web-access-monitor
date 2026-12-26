@@ -62,7 +62,16 @@ export default function App() {
   if (accessToken) return <Title order={1}>Главная</Title>;
 
   return (
-    <Center mih="100vh" px="md">
+    <Center
+      component="main"
+      mih="100vh"
+      px="md"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
       <Paper withBorder p="xl" w="100%" maw={400}>
         <form
           onSubmit={handleSubmit(submit)}

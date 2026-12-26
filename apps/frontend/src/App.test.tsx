@@ -180,3 +180,36 @@ it('отклоняет состоящие из пробелов поля и па
   );
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it('центрирует форму в области высотой не менее высоты экрана', () => {
+  showApp();
+  const main = screen.getByRole('main');
+  expect(main).toHaveStyle({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  });
+  expect(main).toHaveAttribute(
+    'style',
+    expect.stringContaining('min-height: 100vh'),
+  );
+  expect(main).toContainElement(screen.getByRole('button', { name: 'Войти' }));
+});
+
+it('ограничивает набор текста и снова скрывает показанный пароль', async () => {
+  showApp();
+  const user = userEvent.setup();
+  const username = screen.getByLabelText('Имя пользователя');
+  const password = screen.getByLabelText('Пароль');
+  await user.type(username, 'a'.repeat(65));
+  await user.type(password, 'b'.repeat(73));
+  expect(username).toHaveValue('a'.repeat(64));
+  expect(password).toHaveValue('b'.repeat(72));
+  const toggle = screen.getByRole('button', {
+    name: 'Показать или скрыть пароль',
+  });
+  await user.click(toggle);
+  expect(password).toHaveAttribute('type', 'text');
+  await user.click(toggle);
+  expect(password).toHaveAttribute('type', 'password');
+});
