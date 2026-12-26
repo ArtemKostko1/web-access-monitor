@@ -47,6 +47,18 @@ export class AuthController {
   @ApiOkResponse({ type: TokenPairDto })
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse({
+    description: 'Учётная запись заблокирована после проверки учётных данных.',
+    schema: {
+      type: 'object',
+      required: ['statusCode', 'code', 'message'],
+      properties: {
+        statusCode: { type: 'integer', example: 403 },
+        code: { type: 'string', example: 'ACCOUNT_BLOCKED' },
+        message: { type: 'string', example: 'Учётная запись заблокирована' },
+      },
+    },
+  })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
   }

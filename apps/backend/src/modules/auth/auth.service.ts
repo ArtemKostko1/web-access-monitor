@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -53,12 +54,16 @@ export class AuthService {
     if (
       !user ||
       Buffer.byteLength(dto.password) > 72 ||
-      !(await compare(dto.password, user.passwordHash)) ||
-      user.blocked
+      !(await compare(dto.password, user.passwordHash))
     ) {
-      throw new UnauthorizedException(
-        'Неверные учётные данные или доступ заблокирован',
-      );
+      throw new UnauthorizedException('Неверные данные пользователя');
+    }
+    if (user.blocked) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'ACCOUNT_BLOCKED',
+        message: 'Учётная запись заблокирована',
+      });
     }
     const pair = await this.issue(user.id);
     await this.db.$transaction(async (tx) => {

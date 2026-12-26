@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashSync } from 'bcryptjs';
 import { AuthService } from '../dist/modules/auth/auth.service.js';
@@ -20,7 +20,8 @@ describe('AuthService', () => {
     account = { id: 1, passwordHash, blocked: false };
     await assert.rejects(login('wrongPassword'), UnauthorizedException);
     account.blocked = true;
-    await assert.rejects(login('validPassword123'), UnauthorizedException);
+    await assert.rejects(login('wrongPassword'), UnauthorizedException);
+    await assert.rejects(login('validPassword123'), ForbiddenException);
   });
 
   it('returns a public account and rejects blocked or missing accounts', async () => {

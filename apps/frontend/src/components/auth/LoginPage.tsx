@@ -49,13 +49,25 @@ export function LoginPage({
       onLogin(tokens.accessToken);
       window.history.replaceState(null, '', '/');
     } catch (error) {
-      setMessage(
+      const isBlocked =
         typeof error === 'object' &&
-          error !== null &&
-          'status' in error &&
-          (error.status === 401 || error.status === 400)
-          ? 'Неверные данные пользователя'
-          : 'Не удалось связаться с сервером. Попробуйте ещё раз',
+        error !== null &&
+        'status' in error &&
+        error.status === 403 &&
+        'data' in error &&
+        typeof error.data === 'object' &&
+        error.data !== null &&
+        'code' in error.data &&
+        error.data.code === 'ACCOUNT_BLOCKED';
+      setMessage(
+        isBlocked
+          ? 'Учётная запись заблокирована'
+          : typeof error === 'object' &&
+              error !== null &&
+              'status' in error &&
+              (error.status === 401 || error.status === 400)
+            ? 'Неверные данные пользователя'
+            : 'Не удалось связаться с сервером. Попробуйте ещё раз',
       );
     } finally {
       reset();
@@ -75,7 +87,10 @@ export function LoginPage({
     >
       <Paper withBorder p="xl" w="100%" maw={400}>
         <form
-          onSubmit={handleSubmit(submit)}
+          onSubmit={(event) => {
+            setMessage('');
+            void handleSubmit(submit)(event);
+          }}
           onChange={() => setMessage('')}
           noValidate
         >

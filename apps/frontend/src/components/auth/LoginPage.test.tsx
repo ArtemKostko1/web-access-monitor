@@ -213,3 +213,70 @@ it('ограничивает набор текста и снова скрыва�
   await user.click(toggle);
   expect(password).toHaveAttribute('type', 'password');
 });
+
+it('показывает блокировку по ответу API под кнопкой входа', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            statusCode: 403,
+            code: 'ACCOUNT_BLOCKED',
+            message: 'Учётная запись заблокирована',
+          }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+    ),
+  );
+  showApp();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Имя пользователя'), 'blocked');
+  await user.type(screen.getByLabelText('Пароль'), 'validPassword');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Учётная запись заблокирована',
+  );
+  expect(screen.getByLabelText('Пароль')).toHaveValue('validPassword');
+});
+
+it('очищает общую ошибку при повторной отправке', async () => {
+  let finish: (value: Response) => void = () => {};
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  showApp();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'incorrect');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Неверные данные пользователя',
+  );
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  finish(
+    new Response(JSON.stringify({ message: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Неверные данные пользователя',
+  );
+});
