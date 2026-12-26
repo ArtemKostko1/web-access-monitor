@@ -1,9 +1,21 @@
+# Зависимости и локальное хранилище pnpm
 node_modules/
+.pnpm-store/
+
+# Результаты сборки, покрытие и кэш инструментов
 dist/
 coverage/
 .turbo/
-apps/backend/src/generated/prisma/
 *.tsbuildinfo
+
+# Сгенерированный клиент Prisma
+/apps/backend/src/generated/prisma/
+
+# Локальные переменные окружения
 .env
 .env.*
 !.env.example
+
+# Локальные спецификации и задачи
+/docs/specs/
+/docs/tickets/
