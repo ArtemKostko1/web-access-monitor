@@ -6,8 +6,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
-import App from './App';
-import { baseApi } from './store/api/base-api';
+import App from '../../App';
+import { baseApi } from '../../store/api/base-api';
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
