@@ -32,11 +32,12 @@ model User {
 }
 
 model RefreshSession {
-  id        String   @id @db.Uuid
-  userId    Int
-  tokenHash String   @unique
-  expiresAt DateTime
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String   @id @db.Uuid
+  userId         Int
+  tokenHash      String   @unique
+  expiresAt      DateTime
+  lastActivityAt DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

@@ -10,9 +10,12 @@ describe('JwtStrategy', () => {
     const strategy = new JwtStrategy({
       findActiveUser: async (id) => ({ id }),
     });
-    assert.deepEqual(await strategy.validate({ type: 'access', sub: '42' }), {
-      id: 42,
-    });
+    assert.deepEqual(
+      await strategy.validate({ type: 'access', sub: '42', sid: 'session' }),
+      {
+        id: 42,
+      },
+    );
     for (const payload of [
       { type: 'refresh', sub: '42' },
       { type: 'access', sub: '0' },

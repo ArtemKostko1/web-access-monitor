@@ -157,9 +157,52 @@
         ]
       }
     },
+    "/api/auth/activity": {
+      "post": {
+        "operationId": "AuthController_activity",
+        "parameters": [
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "description": "Защита от CSRF; значение: XMLHttpRequest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Обновлённый refresh token устанавливается в HttpOnly cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Сессия недействительна или истекла из-за неактивности (код SESSION_INACTIVE)."
+          },
+          "403": {
+            "description": "Отсутствует заголовок защиты от CSRF."
+          }
+        },
+        "security": [
+          {
+            "refresh-cookie": []
+          }
+        ],
+        "summary": "Подтвердить активность пользователя",
+        "tags": [
+          "Авторизация"
+        ]
+      }
+    },
     "/api/auth/logout": {
       "post": {
-        "description": "Выданный access token действует до истечения срока.",
+        "description": "Access token этой сессии перестаёт предоставлять доступ.",
         "operationId": "AuthController_logout",
         "parameters": [
           {

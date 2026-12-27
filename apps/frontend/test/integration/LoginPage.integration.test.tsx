@@ -2,7 +2,13 @@
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { useState } from 'react';
@@ -358,4 +364,157 @@ it('очищает общую ошибку при повторной отпра�
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Неверные данные пользователя',
   );
+});
+
+it('показывает причину при подтверждённом истечении сессии', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            statusCode: 401,
+            code: 'SESSION_INACTIVE',
+            message: 'Inactive',
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  showApp(true);
+  expect(
+    await screen.findByText('Сеанс завершён из-за неактивности. Войдите снова'),
+  ).toBeInTheDocument();
+});
+
+it('сообщает серверу о действиях и не считает фоновую проверку активностью', async () => {
+  const fetch = vi.fn(
+    async (request: Request) =>
+      new Response(JSON.stringify({ accessToken: 'token' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Test-Method': request.method,
+        },
+      }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  let tick: (() => void) | undefined;
+  const original = window.setInterval;
+  vi.spyOn(window, 'setInterval').mockImplementation(
+    (handler, timeout, ...args) => {
+      if (timeout === 30000) {
+        tick = handler as () => void;
+        return original(() => {}, 30000) as unknown as NodeJS.Timeout;
+      }
+      return original(handler, timeout, ...args) as unknown as NodeJS.Timeout;
+    },
+  );
+  showApp(true);
+  await screen.findByRole('heading', { name: 'Главная' });
+  await waitFor(() => expect(tick).toBeDefined());
+  tick?.();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(new URL(fetch.mock.calls[1][0].url).pathname).toBe(
+    '/api/auth/refresh',
+  );
+  for (const [index, event] of [
+    () => fireEvent.click(window),
+    () => fireEvent.keyDown(window),
+    () => fireEvent.scroll(window),
+  ].entries()) {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    event();
+    tick?.();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 3));
+    expect(new URL(fetch.mock.calls[index + 2][0].url).pathname).toBe(
+      '/api/auth/activity',
+    );
+  }
+});
+
+it('не показывает прежнюю причину при недействительности новой сессии', async () => {
+  let first = true;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === '/api/auth/login')
+        return new Response(JSON.stringify({ accessToken: 'new-token' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      const code = first ? 'SESSION_INACTIVE' : 'INVALID_SESSION';
+      first = false;
+      return new Response(JSON.stringify({ code }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  let tick: (() => void) | undefined;
+  const original = window.setInterval;
+  vi.spyOn(window, 'setInterval').mockImplementation(
+    (handler, timeout, ...args) => {
+      if (timeout === 30000) {
+        tick = handler as () => void;
+        return original(() => {}, 30000) as unknown as NodeJS.Timeout;
+      }
+      return original(handler, timeout, ...args) as unknown as NodeJS.Timeout;
+    },
+  );
+  showApp(true);
+  expect(
+    await screen.findByText('Сеанс завершён из-за неактивности. Войдите снова'),
+  ).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'secret');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  await screen.findByRole('heading', { name: 'Главная' });
+  await waitFor(() => expect(tick).toBeDefined());
+  tick?.();
+  await screen.findByRole('heading', { name: 'Вход' });
+  expect(
+    screen.queryByText('Сеанс завершён из-за неактивности. Войдите снова'),
+  ).not.toBeInTheDocument();
+});
+
+it('согласует одновременное восстановление общей сессии во вкладках', async () => {
+  let releaseFirst!: () => void;
+  const firstResponse = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let queue = Promise.resolve();
+  const request = vi.fn((_name: string, callback: () => Promise<unknown>) => {
+    const result = queue.then(callback);
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  });
+  vi.stubGlobal(
+    'navigator',
+    Object.assign(Object.create(navigator), { locks: { request } }),
+  );
+  let calls = 0;
+  const fetch = vi.fn(async (request: Request) => {
+    expect(new URL(request.url).pathname).toBe('/api/auth/refresh');
+    calls++;
+    if (calls === 1) await firstResponse;
+    return new Response(JSON.stringify({ accessToken: 'token' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  showApp(true);
+  showApp(true);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  releaseFirst();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(
+    await screen.findAllByRole('heading', { name: 'Главная' }),
+  ).toHaveLength(2);
 });

@@ -7,4 +7,5 @@ export interface TokenIdentity {
 export interface AccessTokenPayload {
   sub: string;
   type: string;
+  sid?: string;
 }
