@@ -3,6 +3,11 @@ import { Button, Stack, Text, Title } from '@mantine/core';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
 import { useRefreshMutation, useActivityMutation } from '../api/auth-api';
 
+async function withSessionLock<T>(request: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return request();
+  return await navigator.locks.request('web-access-monitor:refresh', request);
+}
+
 function isInactive(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -26,7 +31,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    pending.current ??= refresh().unwrap();
+    pending.current ??= withSessionLock(() => refresh().unwrap());
     void pending.current
       .then(
         (result) => {
@@ -72,7 +77,9 @@ export default function App() {
       busy = true;
       const hadActivity = dirty;
       dirty = false;
-      const request = hadActivity ? activity().unwrap() : refresh().unwrap();
+      const request = withSessionLock(() =>
+        hadActivity ? activity().unwrap() : refresh().unwrap(),
+      );
       void request
         .then(
           (result) => {

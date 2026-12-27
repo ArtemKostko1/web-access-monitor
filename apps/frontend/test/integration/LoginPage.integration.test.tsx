@@ -478,3 +478,43 @@ it('не показывает прежнюю причину при недейс�
     screen.queryByText('Сеанс завершён из-за неактивности. Войдите снова'),
   ).not.toBeInTheDocument();
 });
+
+it('согласует одновременное восстановление общей сессии во вкладках', async () => {
+  let releaseFirst!: () => void;
+  const firstResponse = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let queue = Promise.resolve();
+  const request = vi.fn((_name: string, callback: () => Promise<unknown>) => {
+    const result = queue.then(callback);
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  });
+  vi.stubGlobal(
+    'navigator',
+    Object.assign(Object.create(navigator), { locks: { request } }),
+  );
+  let calls = 0;
+  const fetch = vi.fn(async (request: Request) => {
+    expect(new URL(request.url).pathname).toBe('/api/auth/refresh');
+    calls++;
+    if (calls === 1) await firstResponse;
+    return new Response(JSON.stringify({ accessToken: 'token' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  showApp(true);
+  showApp(true);
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  releaseFirst();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(
+    await screen.findAllByRole('heading', { name: 'Главная' }),
+  ).toHaveLength(2);
+});
