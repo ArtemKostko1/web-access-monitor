@@ -2,12 +2,12 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { jwtSecret } from '../../config/jwt.js';
-import { DatabaseModule } from '../database/database.module.js';
-import { AuthController, UsersController } from './auth.controller.js';
-import { AuthGuard } from './auth.guard.js';
+import { jwtSecret } from '../../common/config/environment.js';
+import { DatabaseModule } from '../prisma/database.module.js';
+import { AuthController } from './auth.controller.js';
+import { AuthGuard } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { JwtStrategy } from './jwt.strategy.js';
+import { JwtStrategy } from './strategies/jwt.strategy.js';
 
 @Module({
   imports: [
@@ -20,7 +20,7 @@ import { JwtStrategy } from './jwt.strategy.js';
       }),
     }),
   ],
-  controllers: [AuthController, UsersController],
+  controllers: [AuthController],
   providers: [
     AuthService,
     JwtStrategy,

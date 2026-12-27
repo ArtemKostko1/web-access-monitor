@@ -6,8 +6,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
-import App from '../../App';
-import { baseApi } from '../../store/api/base-api';
+import App from '../../src/app/App';
+import { baseApi } from '../../src/api/base-api';
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -184,11 +184,7 @@ it('отклоняет состоящие из пробелов поля и па
 it('центрирует форму в области высотой не менее высоты экрана', () => {
   showApp();
   const main = screen.getByRole('main');
-  expect(main).toHaveStyle({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  });
+  expect(main).toHaveClass('login-page');
   expect(main).toHaveAttribute(
     'style',
     expect.stringContaining('min-height: 100vh'),

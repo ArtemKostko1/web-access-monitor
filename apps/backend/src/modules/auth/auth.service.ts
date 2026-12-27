@@ -1,23 +1,17 @@
 import {
-  BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { compare, hash } from 'bcryptjs';
+import { compare } from 'bcryptjs';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { DatabaseService } from '../database/database.service.js';
-import type { CreateUserDto, LoginDto, UserDto } from './auth.dto.js';
+import { DatabaseService } from '../prisma/database.service.js';
+import type { LoginDto } from './dto/auth.dto.js';
+import type { UserDto } from '../users/dto/user.dto.js';
 
-interface Identity {
-  sub: string;
-  type: 'access' | 'refresh';
-  jti?: string;
-}
+import type { TokenIdentity } from './types/token-payload.js';
 
 function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -106,10 +100,10 @@ export class AuthService {
 
   private async verify(
     token: string,
-    type: Identity['type'],
-  ): Promise<Identity> {
+    type: TokenIdentity['type'],
+  ): Promise<TokenIdentity> {
     try {
-      const identity = await this.jwt.verifyAsync<Identity>(token, {
+      const identity = await this.jwt.verifyAsync<TokenIdentity>(token, {
         algorithms: ['HS256'],
       });
       if (
@@ -167,58 +161,5 @@ export class AuthService {
     });
     if (!user || user.blocked) throw new UnauthorizedException();
     return toUserDto(user);
-  }
-
-  /** Creates an account with a unique username and the supplied role. */
-  async createUser(dto: CreateUserDto): Promise<UserDto> {
-    if (Buffer.byteLength(dto.password) > 72)
-      throw new BadRequestException('Пароль превышает 72 байта');
-    const passwordHash = await hash(dto.password, 12);
-    try {
-      const user = await this.db.user.create({
-        data: {
-          username: dto.username,
-          passwordHash,
-          role: { connect: { code: dto.role } },
-        },
-        select: publicUser,
-      });
-      return toUserDto(user);
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('Username уже занят');
-      }
-      throw error;
-    }
-  }
-
-  /** Changes access status and revokes refresh sessions when blocking. */
-  async setBlocked(id: number, blocked: boolean): Promise<UserDto> {
-    return this.db.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id } });
-      if (!user) throw new NotFoundException('Пользователь не найден');
-      const updated = await tx.user.update({
-        where: { id },
-        data: { blocked },
-        select: publicUser,
-      });
-      if (blocked)
-        await tx.refreshSession.deleteMany({ where: { userId: id } });
-      return toUserDto(updated);
-    });
-  }
-
-  /** Lists accounts without password hashes. */
-  async listUsers(): Promise<UserDto[]> {
-    const users = await this.db.user.findMany({
-      select: publicUser,
-      orderBy: { username: 'asc' },
-    });
-    return users.map(toUserDto);
   }
 }

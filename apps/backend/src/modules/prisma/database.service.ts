@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { databaseUrl } from '../../config/environment.js';
+import { databaseUrl } from '../../common/config/environment.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
 
 @Injectable()

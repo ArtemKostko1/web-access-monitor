@@ -4,33 +4,6 @@
 
 Планируемые возможности включают учёт времени активной вкладки Chrome, блокировки, суточные лимиты и аналитику для администратора. Текущая версия содержит инфраструктуру, пустое React-приложение и NestJS с подключением к PostgreSQL.
 
-## Структура
-
-```text
-apps/
-  backend/
-    prisma/                 # Схема PostgreSQL
-    src/
-      config/               # Чтение переменных окружения
-      modules/database/     # DatabaseModule и DatabaseService
-      app.module.ts
-      main.ts
-  frontend/
-    src/
-      assets/               # Статические ресурсы
-      components/           # Компоненты по отдельным папкам
-      config/               # Тема Mantine
-      store/                # Redux, типизированные хуки и RTK Query
-        api/
-      utils/                # Утилиты
-      App.tsx
-      main.tsx
-Dockerfile                   # Стадии dev, build и production для приложений
-compose.yaml                 # PostgreSQL и production-сборки приложений
-pnpm-workspace.yaml
-turbo.json
-```
-
 Будущие модули NestJS размещаются в `apps/backend/src/modules/<имя>`. Для доступа к БД импортируйте `DatabaseModule` в модуль и внедрите `DatabaseService` через конструктор провайдера. Сервис предоставляет Prisma Client и проверяет соединение при запуске.
 
 ## Зависимости
@@ -100,7 +73,7 @@ docker compose config --quiet
 
 ## Авторизация и OpenAPI
 
-Перед запуском задайте в `.env` случайный `JWT_SECRET` длиной не менее 32 символов. Например, в PowerShell можно получить значение командой `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Не публикуйте секрет.
+Перед запуском задайте в `.env` случайный `JWT_SECRET`. Например, в PowerShell можно получить значение командой `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Не публикуйте секрет.
 
 Примените миграции из корня репозитория:
 

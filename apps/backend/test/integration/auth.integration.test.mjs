@@ -121,7 +121,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
         stdio: 'pipe',
       },
     );
-    const { AppModule } = await import('../dist/app.module.js');
+    const { AppModule } = await import('../../dist/app.module.js');
     app = await NestFactory.create(AppModule, { logger: false });
     app.setGlobalPrefix('api');
     app.useGlobalPipes(

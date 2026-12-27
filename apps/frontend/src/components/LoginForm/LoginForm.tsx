@@ -12,7 +12,8 @@ import {
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useForm } from 'react-hook-form';
 import * as yup from 'yup';
-import { useLoginMutation } from '../../store/api/auth-api';
+import { useLoginMutation } from '../../api/auth-api';
+import './LoginForm.css';
 
 const schema = yup.object({
   username: yup.string().trim().required('Обязательное поле'),
@@ -20,7 +21,7 @@ const schema = yup.object({
 });
 type Credentials = yup.InferType<typeof schema>;
 
-export function LoginPage({
+export function LoginForm({
   onLogin,
 }: {
   onLogin: (accessToken: string) => void;
@@ -75,16 +76,7 @@ export function LoginPage({
   };
 
   return (
-    <Center
-      component="main"
-      mih="100vh"
-      px="md"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
+    <Center component="main" mih="100vh" px="md" className="login-page">
       <Paper withBorder p="xl" w="100%" maw={400}>
         <form
           onSubmit={(event) => {

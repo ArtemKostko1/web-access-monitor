@@ -36,7 +36,8 @@ Use the language of the user's request unless they specify otherwise.
 
 ## After the user confirms the PR is created
 
-1. Record the current task branch and verify that its latest commit is present on `origin` and the working tree is clean.
-2. Switch to `main` with `git switch main` and update it using `git pull --ff-only`.
-3. Run `git fetch --prune origin` to remove stale remote tracking references.
-4. Delete the recorded local task branch using `git branch -d <branch>`. If Git refuses or the remote branch no longer contains the commits, keep the branch and report the reason. Never force delete it.
+1. Record the current task branch and its commit SHA. Verify that the working tree is clean.
+2. Verify that the commit is available on `origin`. If the remote branch was deleted, verify that the PR head SHA matches the local commit using GitHub or the PR head reference.
+3. Switch to `main` with `git switch main` and update it using `git pull --ff-only`.
+4. Run `git fetch --prune origin` to remove stale remote tracking references.
+5. Delete the recorded local task branch with `git branch -d <branch>`. If Git refuses because the PR was squash merged or the remote branch was deleted, use `git branch -D <branch>` only after confirming that the exact local SHA is retained by the PR. If verification fails, keep the branch and report the reason.

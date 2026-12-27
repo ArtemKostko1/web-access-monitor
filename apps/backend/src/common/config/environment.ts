@@ -2,9 +2,15 @@ import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 
 config({
-  path: fileURLToPath(new URL('../../../../.env', import.meta.url)),
+  path: fileURLToPath(new URL('../../../../../.env', import.meta.url)),
   quiet: true,
 });
+
+export function jwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET must be set');
+  return secret;
+}
 
 export function databaseUrl(): string {
   const {

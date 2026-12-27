@@ -2,8 +2,8 @@ import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard as PassportAuthGuard } from '@nestjs/passport';
-import type { RoleCode as Role } from '../../generated/prisma/enums.js';
-import type { UserDto } from './auth.dto.js';
+import type { RoleCode as Role } from '../../../generated/prisma/enums.js';
+import type { UserDto } from '../../users/dto/user.dto.js';
 
 /** Marks a route as available without a bearer token. */
 export const Public = () => SetMetadata('public', true);

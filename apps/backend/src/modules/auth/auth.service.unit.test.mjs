@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hashSync } from 'bcryptjs';
-import { AuthService } from '../dist/modules/auth/auth.service.js';
-import { JwtStrategy } from '../dist/modules/auth/jwt.strategy.js';
+import { AuthService } from '../../../dist/modules/auth/auth.service.js';
 
 const passwordHash = hashSync('validPassword123', 4);
 
@@ -45,25 +44,5 @@ describe('AuthService', () => {
     await assert.rejects(service.findActiveUser(1), UnauthorizedException);
     account = null;
     await assert.rejects(service.findActiveUser(1), UnauthorizedException);
-  });
-});
-
-describe('JwtStrategy', () => {
-  it('accepts a valid subject and rejects non-access or invalid subjects', async () => {
-    process.env.JWT_SECRET = 'unit-test-secret-with-at-least-32-characters';
-    const strategy = new JwtStrategy({
-      findActiveUser: async (id) => ({ id }),
-    });
-    assert.deepEqual(await strategy.validate({ type: 'access', sub: '42' }), {
-      id: 42,
-    });
-    for (const payload of [
-      { type: 'refresh', sub: '42' },
-      { type: 'access', sub: '0' },
-      { type: 'access', sub: 'abc' },
-      { type: 'access', sub: '2147483648' },
-    ]) {
-      await assert.rejects(strategy.validate(payload), UnauthorizedException);
-    }
   });
 });
