@@ -41,20 +41,52 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('восстанавливает действительную сессию при запуске', async () => {
-  const fetch = vi.fn<(request: Request) => Promise<Response>>(
-    async () =>
-      new Response(JSON.stringify({ accessToken: 'restored' }), {
+it('восстанавливает сессию после входа и повторного запуска приложения', async () => {
+  let hasRefreshCookie = false;
+  const fetch = vi.fn(async (request: Request) => {
+    const url = new URL(request.url);
+    if (request.method !== 'POST' || request.credentials !== 'same-origin') {
+      return new Response(null, { status: 401 });
+    }
+    if (url.pathname === '/api/auth/login') {
+      const credentials = await request.json();
+      if (
+        credentials.username !== 'admin' ||
+        credentials.password !== 'secret'
+      ) {
+        return new Response(null, { status: 401 });
+      }
+      hasRefreshCookie = true;
+      return new Response(JSON.stringify({ accessToken: 'initial' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
-      }),
-  );
+      });
+    }
+    if (url.pathname === '/api/auth/refresh' && hasRefreshCookie) {
+      return new Response(JSON.stringify({ accessToken: 'restored' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(null, { status: 401 });
+  });
   vi.stubGlobal('fetch', fetch);
+  showApp(true);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'secret');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Главная' }),
+  ).toBeInTheDocument();
+
+  cleanup();
   showApp(true);
   expect(
     await screen.findByRole('heading', { name: 'Главная' }),
   ).toBeInTheDocument();
-  const request = fetch.mock.calls[0][0] as unknown as Request;
+  expect(fetch).toHaveBeenCalledTimes(3);
+  const request = fetch.mock.calls[2][0];
   expect(request.url).toMatch(/\/api\/auth\/refresh$/);
   expect(request.headers.get('x-requested-with')).toBe('XMLHttpRequest');
   expect(window.localStorage.length).toBe(0);
