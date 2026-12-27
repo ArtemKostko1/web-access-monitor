@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
 import { MantineProvider } from '@mantine/core';
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -65,7 +65,7 @@ it('открывает страницу ошибки при потере свя�
   );
 });
 
-it('открывает вход для внутреннего адреса и главную после входа', async () => {
+it('после входа открывает главную для неизвестного внутреннего адреса', async () => {
   window.history.replaceState(null, '', '/reports');
   vi.stubGlobal(
     'fetch',
@@ -83,7 +83,9 @@ it('открывает вход для внутреннего адреса и г
   expect(window.location.pathname).toBe('/login');
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByRole('heading', { name: 'Главная' });
+  expect(
+    await screen.findByRole('heading', { name: 'Главная' }),
+  ).toBeInTheDocument();
   expect(window.location.pathname).toBe('/');
 });
 
@@ -168,3 +170,27 @@ it.each([200, 401])(
     );
   },
 );
+
+it('открывает мобильную навигацию и закрывает её после перехода', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ accessToken: 'token' }), {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    ),
+  );
+  showApp();
+  await screen.findByRole('heading', { name: 'Главная' });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Открыть меню' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Навигация' });
+  expect(dialog).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('link', { name: 'Главная' }));
+  await vi.waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Навигация' }),
+    ).not.toBeInTheDocument(),
+  );
+});

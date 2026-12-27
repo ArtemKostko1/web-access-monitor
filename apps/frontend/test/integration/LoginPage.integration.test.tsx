@@ -516,9 +516,9 @@ it('согласует одновременное восстановление �
   expect(fetch).toHaveBeenCalledTimes(1);
   releaseFirst();
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(
-    await screen.findAllByRole('heading', { name: 'Главная' }),
-  ).toHaveLength(2);
+  await waitFor(() =>
+    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+  );
 });
 
 it('выход возвращает вкладки общей сессии на страницу входа', async () => {

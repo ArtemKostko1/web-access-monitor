@@ -10,3 +10,10 @@ Scope implementation changes to `apps/frontend/`. Before implementing or reviewi
 
 - Before integrating API calls, consult the [OpenAPI JSON](../../docs/swagger/openapi.json) and [YAML](../../docs/swagger/openapi.yaml). The running backend also exposes [Swagger UI](http://127.0.0.1:3000/api/swagger) and [OpenAPI JSON](http://127.0.0.1:3000/api/swagger-json).
 - Report contract discrepancies to the backend owner. Keep authorization and business rules on the server.
+
+## Routing and layout
+
+- Add protected pages below `RequireAuth` and `AppLayout` in `src/routes/AppRouter.tsx`. Keep paths in `routes/paths.ts` and navigation entries in `routes/navigation.ts`.
+- Use `CenteredContent` for short pages that need centering in the available main area. Keep page content in `pages/` and reusable shell components in `components/layout/`.
+- Preserve session restoration, inactivity, server-error and logout behavior when changing routes. Base future permission checks on a backend contract and enforce access on the backend.
+- Cover routing and session interactions in `test/integration/` and place component unit tests alongside components.

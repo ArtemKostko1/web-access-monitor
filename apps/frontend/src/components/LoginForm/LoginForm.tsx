@@ -49,7 +49,6 @@ export function LoginForm({
     try {
       const tokens = await withSessionLock(() => login(values).unwrap());
       onLogin(tokens.accessToken);
-      window.history.replaceState(null, '', '/');
     } catch (error) {
       const isBlocked =
         typeof error === 'object' &&

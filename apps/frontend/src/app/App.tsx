@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Stack, Text, Title } from '@mantine/core';
-import { LoginPage } from '../pages/LoginPage/LoginPage';
+import { BrowserRouter } from 'react-router-dom';
+import { AppRouter } from '../routes/AppRouter';
 import { SERVER_UNAVAILABLE } from '../api/base-api';
 import {
   useRefreshMutation,
@@ -159,69 +159,44 @@ export default function App({
     };
   }, [authenticated, activity, refresh]);
 
-  useEffect(() => {
-    if (checking) return;
-    const syncAddress = () => {
-      const path = unavailable ? '/server-error' : accessToken ? '/' : '/login';
-      if (window.location.pathname !== path)
-        window.history.replaceState(null, '', path);
+  const handleLogout = () => {
+    const id = currentSession.current;
+    const currentGeneration = generation.current;
+    const finish = () => {
+      if (generation.current !== currentGeneration) return;
+      generation.current++;
+      currentSession.current = null;
+      setAccessToken(null);
+      setInactive(false);
+      if (id !== null) announceLogout(id);
     };
-    syncAddress();
-    window.addEventListener('popstate', syncAddress);
-    return () => window.removeEventListener('popstate', syncAddress);
-  }, [checking, unavailable, accessToken]);
-
-  if (checking) return null;
-
-  if (unavailable)
-    return (
-      <Stack>
-        <Text>Не удалось связаться с сервером</Text>
-        <Button onClick={reload}>Повторить</Button>
-      </Stack>
+    void withSessionLock(() => logout().unwrap()).then(
+      finish,
+      (error: unknown) => {
+        if (generation.current !== currentGeneration) return;
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'status' in error &&
+          error.status === 401
+        )
+          finish();
+        else setUnavailable(true);
+      },
     );
-
-  if (accessToken)
-    return (
-      <Stack>
-        <Title order={1}>Главная</Title>
-        <Button
-          loading={loggingOut}
-          onClick={() => {
-            const id = currentSession.current;
-            const currentGeneration = generation.current;
-            const finish = () => {
-              if (generation.current !== currentGeneration) return;
-              generation.current++;
-              currentSession.current = null;
-              setAccessToken(null);
-              setInactive(false);
-              if (id !== null) announceLogout(id);
-            };
-            void withSessionLock(() => logout().unwrap()).then(
-              finish,
-              (error: unknown) => {
-                if (generation.current !== currentGeneration) return;
-                if (
-                  typeof error === 'object' &&
-                  error !== null &&
-                  'status' in error &&
-                  error.status === 401
-                )
-                  finish();
-                else setUnavailable(true);
-              },
-            );
-          }}
-        >
-          Выйти
-        </Button>
-      </Stack>
-    );
+  };
 
   return (
-    <>
-      <LoginPage
+    <BrowserRouter>
+      <AppRouter
+        checking={checking}
+        authenticated={authenticated}
+        unavailable={unavailable}
+        inactive={inactive}
+        loggingOut={loggingOut}
+        onLogout={handleLogout}
+        onRetry={reload}
+        onHome={() => window.location.assign('/')}
         onLogin={(token) => {
           generation.current++;
           currentSession.current = sessionId(token);
@@ -229,11 +204,6 @@ export default function App({
           setAccessToken(token);
         }}
       />
-      {inactive && (
-        <Text role="status">
-          Сеанс завершён из-за неактивности. Войдите снова
-        </Text>
-      )}
-    </>
+    </BrowserRouter>
   );
 }
