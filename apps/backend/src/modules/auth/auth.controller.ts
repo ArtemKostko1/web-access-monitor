@@ -123,6 +123,7 @@ export class AuthController {
     );
   }
 
+  /** Confirms recent user activity and rotates the current refresh cookie. */
   @Public()
   @Post('activity')
   @ApiCookieAuth('refresh-cookie')
@@ -155,7 +156,7 @@ export class AuthController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Отозвать refresh token',
-    description: 'Выданный access token действует до истечения срока.',
+    description: 'Access token этой сессии перестаёт предоставлять доступ.',
   })
   @ApiNoContentResponse()
   @ApiForbiddenResponse({

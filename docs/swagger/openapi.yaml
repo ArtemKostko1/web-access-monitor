@@ -116,7 +116,7 @@ paths:
       tags: *a2
   /api/auth/logout:
     post:
-      description: Выданный access token действует до истечения срока.
+      description: Access token этой сессии перестаёт предоставлять доступ.
       operationId: AuthController_logout
       parameters:
         - *a1

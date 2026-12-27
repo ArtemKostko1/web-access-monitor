@@ -491,4 +491,62 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(expired.status, 401);
     assert.equal(expired.body.code, 'SESSION_INACTIVE');
   });
+  it('does not extend a session when activity is rejected and the browser is closed', async () => {
+    const first = await login();
+    const id = new JwtService({ secret }).verify(
+      first.cookie.split(';')[0].split('=')[1],
+    ).jti;
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `UPDATE "RefreshSession" SET "lastActivityAt" = now() - interval '59 minutes' WHERE "id" = '${id}'`,
+        stdio: 'pipe',
+      },
+    );
+    assert.equal(
+      (
+        await request('/auth/activity', {
+          method: 'POST',
+          cookie: first.cookie,
+          csrf: false,
+        })
+      ).status,
+      403,
+    );
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `UPDATE "RefreshSession" SET "lastActivityAt" = "lastActivityAt" - interval '1 minute' WHERE "id" = '${id}'`,
+        stdio: 'pipe',
+      },
+    );
+    const reopened = await request('/auth/refresh', {
+      method: 'POST',
+      cookie: first.cookie,
+    });
+    assert.equal(reopened.status, 401);
+    assert.equal(reopened.body.code, 'SESSION_INACTIVE');
+  });
 });

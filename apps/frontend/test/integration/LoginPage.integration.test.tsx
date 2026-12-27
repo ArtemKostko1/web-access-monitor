@@ -432,3 +432,49 @@ it('сообщает серверу о действиях и не считает
     );
   }
 });
+
+it('не показывает прежнюю причину при недействительности новой сессии', async () => {
+  let first = true;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname === '/api/auth/login')
+        return new Response(JSON.stringify({ accessToken: 'new-token' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      const code = first ? 'SESSION_INACTIVE' : 'INVALID_SESSION';
+      first = false;
+      return new Response(JSON.stringify({ code }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  let tick: (() => void) | undefined;
+  const original = window.setInterval;
+  vi.spyOn(window, 'setInterval').mockImplementation(
+    (handler, timeout, ...args) => {
+      if (timeout === 30000) {
+        tick = handler as () => void;
+        return original(() => {}, 30000) as unknown as NodeJS.Timeout;
+      }
+      return original(handler, timeout, ...args) as unknown as NodeJS.Timeout;
+    },
+  );
+  showApp(true);
+  expect(
+    await screen.findByText('Сеанс завершён из-за неактивности. Войдите снова'),
+  ).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'secret');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  await screen.findByRole('heading', { name: 'Главная' });
+  await waitFor(() => expect(tick).toBeDefined());
+  tick?.();
+  await screen.findByRole('heading', { name: 'Вход' });
+  expect(
+    screen.queryByText('Сеанс завершён из-за неактивности. Войдите снова'),
+  ).not.toBeInTheDocument();
+});

@@ -3,6 +3,18 @@ import { Button, Stack, Text, Title } from '@mantine/core';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
 import { useRefreshMutation, useActivityMutation } from '../api/auth-api';
 
+function isInactive(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'data' in error &&
+    typeof error.data === 'object' &&
+    error.data !== null &&
+    'code' in error.data &&
+    error.data.code === 'SESSION_INACTIVE'
+  );
+}
+
 export default function App() {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
@@ -21,17 +33,7 @@ export default function App() {
           if (active) setAccessToken(result.accessToken);
         },
         (error: unknown) => {
-          if (
-            active &&
-            typeof error === 'object' &&
-            error !== null &&
-            'data' in error &&
-            typeof error.data === 'object' &&
-            error.data !== null &&
-            'code' in error.data &&
-            error.data.code === 'SESSION_INACTIVE'
-          )
-            setInactive(true);
+          if (active && isInactive(error)) setInactive(true);
           if (
             active &&
             !(
@@ -84,14 +86,7 @@ export default function App() {
               'status' in error &&
               error.status === 401
             ) {
-              if (
-                'data' in error &&
-                typeof error.data === 'object' &&
-                error.data !== null &&
-                'code' in error.data &&
-                error.data.code === 'SESSION_INACTIVE'
-              )
-                setInactive(true);
+              setInactive(isInactive(error));
               setAccessToken(null);
             } else {
               setUnavailable(true);
@@ -122,7 +117,12 @@ export default function App() {
 
   return (
     <>
-      <LoginPage onLogin={setAccessToken} />
+      <LoginPage
+        onLogin={(token) => {
+          setInactive(false);
+          setAccessToken(token);
+        }}
+      />
       {inactive && (
         <Text role="status">
           Сеанс завершён из-за неактивности. Войдите снова
