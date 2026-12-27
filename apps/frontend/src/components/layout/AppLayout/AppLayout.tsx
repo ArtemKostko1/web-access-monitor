@@ -1,0 +1,30 @@
+import { useState } from 'react';
+import { Outlet } from 'react-router-dom';
+import { Header } from '../Header/Header';
+import { Navbar } from '../Navbar/Navbar';
+import { MainContent } from '../MainContent/MainContent';
+import styles from './AppLayout.module.css';
+
+/** Renders the authenticated shell and route outlet. */
+export function AppLayout({
+  onLogout,
+  loggingOut,
+}: {
+  onLogout: () => void;
+  loggingOut: boolean;
+}) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <div className={styles.layout}>
+      <Header
+        onToggle={() => setOpened(true)}
+        onLogout={onLogout}
+        loggingOut={loggingOut}
+      />
+      <Navbar opened={opened} onClose={() => setOpened(false)} />
+      <MainContent>
+        <Outlet />
+      </MainContent>
+    </div>
+  );
+}
