@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Stack, Text, Title } from '@mantine/core';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
-import { useRefreshMutation, useActivityMutation } from '../api/auth-api';
+import {
+  useRefreshMutation,
+  useActivityMutation,
+  useLogoutMutation,
+} from '../api/auth-api';
 
-async function withSessionLock<T>(request: () => Promise<T>): Promise<T> {
-  if (!navigator.locks) return request();
-  return await navigator.locks.request('web-access-monitor:refresh', request);
-}
+import {
+  announceLogout,
+  listenForLogout,
+  sessionId,
+  withSessionLock,
+} from '../utils/session-coordination';
 
 function isInactive(error: unknown): boolean {
   return (
@@ -27,20 +33,46 @@ export default function App() {
   const [inactive, setInactive] = useState(false);
   const [refresh] = useRefreshMutation();
   const [activity] = useActivityMutation();
+  const [logout, { isLoading: loggingOut }] = useLogoutMutation();
+  const currentSession = useRef<string | null>(null);
+  const generation = useRef(0);
+  useEffect(
+    () =>
+      listenForLogout((id) => {
+        if (currentSession.current !== id) return;
+        generation.current++;
+        currentSession.current = null;
+        setAccessToken(null);
+        setInactive(false);
+        setUnavailable(false);
+        setChecking(false);
+      }),
+    [],
+  );
   const pending = useRef<Promise<{ accessToken: string }> | null>(null);
 
   useEffect(() => {
     let active = true;
+    const currentGeneration = generation.current;
     pending.current ??= withSessionLock(() => refresh().unwrap());
     void pending.current
       .then(
         (result) => {
-          if (active) setAccessToken(result.accessToken);
+          if (active && generation.current === currentGeneration) {
+            currentSession.current = sessionId(result.accessToken);
+            setAccessToken(result.accessToken);
+          }
         },
         (error: unknown) => {
-          if (active && isInactive(error)) setInactive(true);
           if (
             active &&
+            generation.current === currentGeneration &&
+            isInactive(error)
+          )
+            setInactive(true);
+          if (
+            active &&
+            generation.current === currentGeneration &&
             !(
               typeof error === 'object' &&
               error !== null &&
@@ -75,6 +107,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       if (busy) return;
       busy = true;
+      const currentGeneration = generation.current;
       const hadActivity = dirty;
       dirty = false;
       const request = withSessionLock(() =>
@@ -83,10 +116,17 @@ export default function App() {
       void request
         .then(
           (result) => {
-            if (result && 'accessToken' in result)
+            if (
+              generation.current === currentGeneration &&
+              result &&
+              'accessToken' in result
+            ) {
+              currentSession.current = sessionId(result.accessToken);
               setAccessToken(result.accessToken);
+            }
           },
           (error: unknown) => {
+            if (generation.current !== currentGeneration) return;
             if (
               typeof error === 'object' &&
               error !== null &&
@@ -120,12 +160,50 @@ export default function App() {
       </Stack>
     );
 
-  if (accessToken) return <Title order={1}>Главная</Title>;
+  if (accessToken)
+    return (
+      <Stack>
+        <Title order={1}>Главная</Title>
+        <Button
+          loading={loggingOut}
+          onClick={() => {
+            const id = currentSession.current;
+            const currentGeneration = generation.current;
+            const finish = () => {
+              if (generation.current !== currentGeneration) return;
+              generation.current++;
+              currentSession.current = null;
+              setAccessToken(null);
+              setInactive(false);
+              if (id !== null) announceLogout(id);
+            };
+            void withSessionLock(() => logout().unwrap()).then(
+              finish,
+              (error: unknown) => {
+                if (generation.current !== currentGeneration) return;
+                if (
+                  typeof error === 'object' &&
+                  error !== null &&
+                  'status' in error &&
+                  error.status === 401
+                )
+                  finish();
+                else setUnavailable(true);
+              },
+            );
+          }}
+        >
+          Выйти
+        </Button>
+      </Stack>
+    );
 
   return (
     <>
       <LoginPage
         onLogin={(token) => {
+          generation.current++;
+          currentSession.current = sessionId(token);
           setInactive(false);
           setAccessToken(token);
         }}

@@ -13,6 +13,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import { useLoginMutation } from '../../api/auth-api';
+import { withSessionLock } from '../../utils/session-coordination';
 import './LoginForm.css';
 
 const schema = yup.object({
@@ -46,7 +47,7 @@ export function LoginForm({
       return;
     }
     try {
-      const tokens = await login(values).unwrap();
+      const tokens = await withSessionLock(() => login(values).unwrap());
       onLogin(tokens.accessToken);
       window.history.replaceState(null, '', '/');
     } catch (error) {
