@@ -487,7 +487,8 @@
             "writeOnly": true,
             "minLength": 8,
             "maxLength": 72,
-            "description": "Не более 72 байт UTF-8"
+            "pattern": "^[a-zA-Z0-9]{8,72}$",
+            "description": "От 8 до 72 символов: только латинские буквы и цифры."
           },
           "role": {
             "allOf": [

@@ -16,3 +16,17 @@ Prisma uses the PostgreSQL adapter through `DatabaseService`. Inject this servic
 - Apply these placement rules when implementing and reviewing changes. Check the applicable `package.json` test scripts and report checks that could not run.
 
 Backend scripts are defined in `apps/backend/package.json`. Database schema changes follow the [migration rules](../rules/migration.md).
+
+## Account data constraints
+
+`User.username` and `User.passwordHash` are `NOT NULL`, but PostgreSQL permits empty strings. The creation endpoint validates the username and password and stores only the password hash. Login does not apply the creation password rule. Empty usernames and hashes cannot authenticate.
+
+Database checks would also protect writes outside the API. No new check is added for task 07 because existing databases have not been audited and a check could fail during migration. Before introducing one, run this query against the target database and investigate any matching records.
+
+```sql
+SELECT count(*) AS invalid_accounts
+FROM "User"
+WHERE btrim("username") = '' OR btrim("passwordHash") = '';
+```
+
+The integration test verifies login with a legacy password hash after migrations. The original password's characters cannot be determined from the hash. Production data has not been audited.

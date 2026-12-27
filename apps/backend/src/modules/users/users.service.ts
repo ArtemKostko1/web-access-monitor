@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -30,8 +29,6 @@ export class UsersService {
 
   /** Creates an account with a unique username and the supplied role. */
   async createUser(dto: CreateUserDto): Promise<UserDto> {
-    if (Buffer.byteLength(dto.password) > 72)
-      throw new BadRequestException('Пароль превышает 72 байта');
     const passwordHash = await hash(dto.password, 12);
     try {
       const user = await this.db.user.create({

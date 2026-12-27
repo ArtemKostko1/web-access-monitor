@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsString, Length, Matches } from 'class-validator';
+import { IsBoolean, IsEnum, IsString, Matches } from 'class-validator';
 import { RoleCode as Role } from '../../../generated/prisma/enums.js';
 
 export class CreateUserDto {
@@ -12,10 +12,14 @@ export class CreateUserDto {
     writeOnly: true,
     minLength: 8,
     maxLength: 72,
-    description: 'Не более 72 байт UTF-8',
+    pattern: '^[a-zA-Z0-9]{8,72}$',
+    description: 'От 8 до 72 символов: только латинские буквы и цифры.',
   })
   @IsString()
-  @Length(8, 72)
+  @Matches(/^[a-zA-Z0-9]{8,72}$/, {
+    message:
+      'Пароль должен содержать от 8 до 72 символов: только латинские буквы и цифры',
+  })
   password!: string;
 
   @ApiProperty({ enum: Role, enumName: 'Role' })

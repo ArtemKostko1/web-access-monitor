@@ -242,6 +242,50 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal((await request('/users', { token: expired })).status, 401);
   });
 
+  it('applies the new password rule only when creating accounts', async () => {
+    const { body: admin } = await login();
+    for (const [index, password] of [
+      'aB123456',
+      'Z'.repeat(72),
+      'short',
+      'a'.repeat(73),
+      'pass word',
+      'пароль123',
+      'password!',
+    ].entries()) {
+      const result = await request('/users', {
+        method: 'POST',
+        token: admin.accessToken,
+        body: { username: `policy${index}`, password, role: 'ANALYST' },
+      });
+      assert.equal(result.status, index < 2 ? 201 : 400, password);
+      if (index >= 2)
+        assert.ok(
+          result.body.message.some((message) => message.includes('латин')),
+        );
+    }
+    const legacyHash = hashSync('старый!1', 4);
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `INSERT INTO "User" ("username", "passwordHash", "roleId", "updatedAt") SELECT 'legacy', '${legacyHash}', "id", now() FROM "Role" WHERE "code" = 'ANALYST';`,
+        stdio: 'pipe',
+      },
+    );
+    assert.equal((await login('legacy', 'старый!1')).status, 200);
+  });
+
   it('rotates refresh tokens only once and revokes them on logout', async () => {
     const first = await login();
     const rotated = await request('/auth/refresh', {
