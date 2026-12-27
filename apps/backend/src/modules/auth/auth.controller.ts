@@ -22,6 +22,7 @@ import {
 import { LoginDto, AccessTokenDto } from './dto/auth.dto.js';
 import { Public } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { REFRESH_SESSION_TTL_SECONDS } from './auth.config.js';
 
 type CookieOptions = {
   httpOnly: boolean;
@@ -175,7 +176,7 @@ export class AuthController {
   ) {
     response.cookie('refreshToken', tokens.refreshToken, {
       ...this.cookieOptions(),
-      maxAge: 86400000,
+      maxAge: REFRESH_SESSION_TTL_SECONDS * 1000,
     });
     return { accessToken: tokens.accessToken };
   }

@@ -159,7 +159,10 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(result.body.refreshToken, undefined);
     assert.match(result.cookie, /HttpOnly/i);
     assert.match(result.cookie, /SameSite=Strict/i);
-    assert.match(result.cookie, /Max-Age=/i);
+    assert.match(result.cookie, /Max-Age=86400(?:;|$)/i);
+    const refreshToken = result.cookie.split(';')[0].split('=')[1];
+    const payload = new JwtService({ secret }).verify(refreshToken);
+    assert.equal(payload.exp - payload.iat, 86400);
   });
 
   it('marks the refresh cookie secure in production', async () => {
@@ -249,6 +252,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.ok(rotated.body.accessToken);
     assert.equal(rotated.body.refreshToken, undefined);
     assert.match(rotated.cookie, /HttpOnly/i);
+    assert.match(rotated.cookie, /Max-Age=86400(?:;|$)/i);
     assert.equal(
       (
         await request('/auth/refresh', {
