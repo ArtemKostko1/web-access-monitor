@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import 'fake-indexeddb/auto';
 import { MantineProvider } from '@mantine/core';
 import { configureStore } from '@reduxjs/toolkit';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -517,4 +519,127 @@ it('согласует одновременное восстановление �
   expect(
     await screen.findAllByRole('heading', { name: 'Главная' }),
   ).toHaveLength(2);
+});
+
+it('выход возвращает вкладки общей сессии на страницу входа', async () => {
+  const channels = new Set<{
+    onmessage: ((event: MessageEvent) => void) | null;
+  }>();
+  class Channel {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    constructor() {
+      channels.add(this);
+    }
+    postMessage(data: unknown) {
+      for (const channel of channels)
+        if (channel !== this) channel.onmessage?.({ data } as MessageEvent);
+    }
+    close() {
+      channels.delete(this);
+    }
+  }
+  vi.stubGlobal('BroadcastChannel', Channel);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      new URL(request.url).pathname.endsWith('/logout')
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ accessToken: 'token' }), {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+    ),
+  );
+  showApp(true);
+  showApp(true);
+  await waitFor(() =>
+    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+  );
+  await userEvent.click(screen.getAllByRole('button', { name: 'Выйти' })[0]);
+  await waitFor(() =>
+    expect(screen.getAllByRole('heading', { name: 'Вход' })).toHaveLength(2),
+  );
+});
+
+it('игнорирует ошибку одновременного выхода после уведомления другой вкладки', async () => {
+  vi.stubGlobal('BroadcastChannel', undefined);
+  const token = `x.${btoa(JSON.stringify({ sid: 'session-one' }))}.x`;
+  let finishLogout!: (response: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (new URL(request.url).pathname.endsWith('/logout'))
+        return await new Promise<Response>((resolve) => {
+          finishLogout = resolve;
+        });
+      return new Response(JSON.stringify({ accessToken: token }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  showApp(true);
+  await userEvent.click(await screen.findByRole('button', { name: 'Выйти' }));
+  await waitFor(() => expect(finishLogout).toBeDefined());
+  fireEvent(
+    window,
+    new StorageEvent('storage', {
+      key: 'web-access-monitor:session-event',
+      newValue: JSON.stringify({
+        type: 'logout',
+        sessionId: 'session-one',
+        nonce: 'one',
+      }),
+    }),
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'Вход' }),
+  ).toBeInTheDocument();
+  await act(async () => {
+    finishLogout(new Response(null, { status: 401 }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByText('Не удалось связаться с сервером'),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it('не завершает новую сессию запоздавшим событием прежнего выхода', async () => {
+  vi.stubGlobal('BroadcastChannel', undefined);
+  const token = (sid: string) => `x.${btoa(JSON.stringify({ sid }))}.x`;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (request: Request) =>
+        new Response(
+          JSON.stringify({
+            accessToken: token(
+              new URL(request.url).pathname.endsWith('/login')
+                ? 'new-session'
+                : 'old-session',
+            ),
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  showApp(true);
+  await screen.findByRole('heading', { name: 'Главная' });
+  const event = () =>
+    new StorageEvent('storage', {
+      key: 'web-access-monitor:session-event',
+      newValue: JSON.stringify({
+        type: 'logout',
+        sessionId: 'old-session',
+        nonce: 'one',
+      }),
+    });
+  fireEvent(window, event());
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'secret');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  await screen.findByRole('heading', { name: 'Главная' });
+  fireEvent(window, event());
+  expect(screen.getByRole('heading', { name: 'Главная' })).toBeInTheDocument();
 });

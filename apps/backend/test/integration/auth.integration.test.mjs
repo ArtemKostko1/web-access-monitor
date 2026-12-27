@@ -549,4 +549,33 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(reopened.status, 401);
     assert.equal(reopened.body.code, 'SESSION_INACTIVE');
   });
+
+  it('logout revokes only the current session', async () => {
+    const first = await login();
+    const second = await login();
+    const logout = await request('/auth/logout', {
+      method: 'POST',
+      cookie: first.cookie,
+    });
+    assert.equal(logout.status, 204);
+    assert.match(logout.cookie, /Expires=Thu, 01 Jan 1970/i);
+    assert.equal(
+      (await request('/users', { token: first.body.accessToken })).status,
+      401,
+    );
+    assert.equal(
+      (await request('/auth/refresh', { method: 'POST', cookie: first.cookie }))
+        .status,
+      401,
+    );
+    assert.equal(
+      (
+        await request('/auth/refresh', {
+          method: 'POST',
+          cookie: second.cookie,
+        })
+      ).status,
+      200,
+    );
+  });
 });
