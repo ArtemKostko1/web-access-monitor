@@ -11,6 +11,11 @@ export function openApiDocument(app: INestApplication) {
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       'access-token',
     )
+    .addCookieAuth(
+      'refreshToken',
+      { type: 'apiKey', in: 'cookie' },
+      'refresh-cookie',
+    )
     .build();
   return SwaggerModule.createDocument(app, config);
 }

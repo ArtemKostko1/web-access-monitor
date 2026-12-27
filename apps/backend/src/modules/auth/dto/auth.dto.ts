@@ -13,17 +13,7 @@ export class LoginDto {
   password!: string;
 }
 
-export class RefreshDto {
-  @ApiProperty({ writeOnly: true, minLength: 1, maxLength: 4096 })
-  @IsString()
-  @Length(1, 4096)
-  refreshToken!: string;
-}
-
-export class TokenPairDto {
+export class AccessTokenDto {
   @ApiProperty()
   accessToken!: string;
-
-  @ApiProperty()
-  refreshToken!: string;
 }

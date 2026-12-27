@@ -84,7 +84,9 @@ pnpm --filter backend exec prisma db execute --file prisma/seeds/admin.sql
 
 SQL создаёт администратора `ArtemKV` с паролем `admin111`, если username отсутствует. Это учебные начальные учётные данные. Для реального развёртывания замените пароль и не используйте этот seed в открытой среде.
 
-Вход выполняется через `POST /api/auth/login` с полями `username` и `password`. Access token действует 15 минут, refresh token — 24 часа. `POST /api/auth/refresh` принимает `refreshToken` и выдаёт новую пару. Предыдущий refresh token становится недействительным. `POST /api/auth/logout` отзывает переданный refresh token. Уже выданный access token действует до истечения срока, если пользователь не заблокирован.
+Вход выполняется через `POST /api/auth/login` с полями `username` и `password`. Ответ содержит access token со сроком 15 минут; refresh token устанавливается в постоянную HttpOnly cookie со сроком 24 часа. `POST /api/auth/refresh` принимает cookie и возвращает access token и обновлённую cookie; прежний refresh token становится недействительным. `POST /api/auth/logout` отзывает сессию и удаляет cookie. Уже выданный access token действует до истечения срока, если пользователь не заблокирован.
+
+Для запросов авторизации обязателен заголовок `X-Requested-With: XMLHttpRequest`; браузерные запросы выполняются с того же источника, на котором доступно приложение. Cookie ограничена путём `/api/auth` и имеет атрибут `SameSite=Strict`. При `NODE_ENV=production` устанавливается атрибут `Secure`, поэтому production-развёртывание должно использовать HTTPS (для локальной разработки без HTTPS запускайте сервер без `NODE_ENV=production`).
 
 Администратор управляет учётными записями через `/api/users`. Для защищённых запросов передавайте `Authorization: Bearer <accessToken>`.
 

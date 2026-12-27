@@ -12,6 +12,10 @@ import type { LoginDto } from './dto/auth.dto.js';
 import type { UserDto } from '../users/dto/user.dto.js';
 
 import type { TokenIdentity } from './types/token-payload.js';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_SESSION_TTL_SECONDS,
+} from './auth.config.js';
 
 function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -80,11 +84,11 @@ export class AuthService {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(
         { sub: String(userId), type: 'access' },
-        { expiresIn: 900 },
+        { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
       ),
       this.jwt.signAsync(
         { sub: String(userId), type: 'refresh', jti: id },
-        { expiresIn: 86400 },
+        { expiresIn: REFRESH_SESSION_TTL_SECONDS },
       ),
     ]);
     return {
@@ -93,7 +97,7 @@ export class AuthService {
         id,
         userId,
         tokenHash: tokenHash(refreshToken),
-        expiresAt: new Date(Date.now() + 86400000),
+        expiresAt: new Date(Date.now() + REFRESH_SESSION_TTL_SECONDS * 1000),
       },
     };
   }

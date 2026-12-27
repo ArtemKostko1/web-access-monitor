@@ -5,6 +5,8 @@ import { configureStore } from '@reduxjs/toolkit';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
+import { useState } from 'react';
+import { LoginPage } from '../../src/pages/LoginPage/LoginPage';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../../src/app/App';
 import { baseApi } from '../../src/api/base-api';
@@ -17,7 +19,11 @@ Object.defineProperty(window, 'matchMedia', {
     removeEventListener: () => {},
   }),
 });
-function showApp() {
+function LoginHarness() {
+  const [token, setToken] = useState<string | null>(null);
+  return token ? <h1>Главная</h1> : <LoginPage onLogin={setToken} />;
+}
+function showApp(restore = false) {
   const store = configureStore({
     reducer: { [baseApi.reducerPath]: baseApi.reducer },
     middleware: (getDefaultMiddleware) =>
@@ -25,9 +31,7 @@ function showApp() {
   });
   render(
     <Provider store={store}>
-      <MantineProvider>
-        <App />
-      </MantineProvider>
+      <MantineProvider>{restore ? <App /> : <LoginHarness />}</MantineProvider>
     </Provider>,
   );
 }
@@ -35,6 +39,85 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('восстанавливает сессию после входа и повторного запуска приложения', async () => {
+  let hasRefreshCookie = false;
+  const fetch = vi.fn(async (request: Request) => {
+    const url = new URL(request.url);
+    if (request.method !== 'POST' || request.credentials !== 'same-origin') {
+      return new Response(null, { status: 401 });
+    }
+    if (url.pathname === '/api/auth/login') {
+      const credentials = await request.json();
+      if (
+        credentials.username !== 'admin' ||
+        credentials.password !== 'secret'
+      ) {
+        return new Response(null, { status: 401 });
+      }
+      hasRefreshCookie = true;
+      return new Response(JSON.stringify({ accessToken: 'initial' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.pathname === '/api/auth/refresh' && hasRefreshCookie) {
+      return new Response(JSON.stringify({ accessToken: 'restored' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(null, { status: 401 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  showApp(true);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Имя пользователя'), 'admin');
+  await user.type(screen.getByLabelText('Пароль'), 'secret');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Главная' }),
+  ).toBeInTheDocument();
+
+  cleanup();
+  showApp(true);
+  expect(
+    await screen.findByRole('heading', { name: 'Главная' }),
+  ).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(3);
+  const request = fetch.mock.calls[2][0];
+  expect(request.url).toMatch(/\/api\/auth\/refresh$/);
+  expect(request.headers.get('x-requested-with')).toBe('XMLHttpRequest');
+  expect(window.localStorage.length).toBe(0);
+  expect(window.sessionStorage.length).toBe(0);
+});
+
+it('показывает вход при недействительной сессии', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 401 })),
+  );
+  showApp(true);
+  expect(
+    await screen.findByRole('heading', { name: 'Вход' }),
+  ).toBeInTheDocument();
+});
+
+it('не объявляет сессию недействительной при недоступности сервера', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('network');
+    }),
+  );
+  showApp(true);
+  expect(
+    await screen.findByText('Не удалось связаться с сервером'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { name: 'Вход' }),
+  ).not.toBeInTheDocument();
 });
 
 it('показывает ошибки обязательных полей без отправки запроса', async () => {

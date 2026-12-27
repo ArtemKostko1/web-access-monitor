@@ -1,70 +1,183 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Headers,
+  HttpCode,
+  Post,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiHeader,
+  ApiCookieAuth,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { LoginDto, RefreshDto, TokenPairDto } from './dto/auth.dto.js';
+import { LoginDto, AccessTokenDto } from './dto/auth.dto.js';
 import { Public } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { REFRESH_SESSION_TTL_SECONDS } from './auth.config.js';
+
+type CookieOptions = {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'strict';
+  path: string;
+  maxAge?: number;
+};
+type CookieResponse = {
+  cookie(name: string, value: string, options: CookieOptions): void;
+  clearCookie(name: string, options: CookieOptions): void;
+};
 
 @ApiTags('Авторизация')
+@ApiHeader({
+  name: 'x-requested-with',
+  required: true,
+  description: 'Защита от CSRF; значение: XMLHttpRequest',
+})
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Authenticates credentials and returns an access token while setting a refresh cookie. */
   @Public()
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Вход по имени пользователя и паролю' })
-  @ApiOkResponse({ type: TokenPairDto })
+  @ApiOkResponse({
+    type: AccessTokenDto,
+    description: 'Refresh token устанавливается в HttpOnly cookie.',
+    headers: { 'Set-Cookie': { schema: { type: 'string' } } },
+  })
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
   @ApiForbiddenResponse({
-    description: 'Учётная запись заблокирована после проверки учётных данных.',
+    description:
+      'Учётная запись заблокирована после проверки учётных данных либо отсутствует заголовок защиты от CSRF.',
     schema: {
-      type: 'object',
-      required: ['statusCode', 'code', 'message'],
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        code: { type: 'string', example: 'ACCOUNT_BLOCKED' },
-        message: { type: 'string', example: 'Учётная запись заблокирована' },
-      },
+      anyOf: [
+        {
+          type: 'object',
+          required: ['statusCode', 'code', 'message'],
+          properties: {
+            statusCode: { type: 'integer', example: 403 },
+            code: { type: 'string', example: 'ACCOUNT_BLOCKED' },
+            message: {
+              type: 'string',
+              example: 'Учётная запись заблокирована',
+            },
+          },
+        },
+        {
+          type: 'object',
+          required: ['statusCode', 'message'],
+          properties: {
+            statusCode: { type: 'integer', example: 403 },
+            message: { type: 'string', example: 'Forbidden' },
+          },
+        },
+      ],
     },
   })
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Headers() headers: Record<string, string | undefined>,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(headers['x-requested-with']);
+    return this.setCookie(response, await this.auth.login(dto));
   }
 
+  /** Rotates a valid refresh cookie and returns its new access token. */
   @Public()
   @Post('refresh')
+  @ApiCookieAuth('refresh-cookie')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Обновить пару токенов',
     description: 'Предыдущий refresh token становится недействительным.',
   })
-  @ApiOkResponse({ type: TokenPairDto })
-  @ApiBadRequestResponse()
+  @ApiOkResponse({
+    type: AccessTokenDto,
+    description: 'Обновлённый refresh token устанавливается в HttpOnly cookie.',
+    headers: { 'Set-Cookie': { schema: { type: 'string' } } },
+  })
+  @ApiForbiddenResponse({
+    description: 'Отсутствует заголовок защиты от CSRF.',
+  })
   @ApiUnauthorizedResponse()
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken);
+  async refresh(
+    @Headers() headers: Record<string, string | undefined>,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(headers['x-requested-with']);
+    return this.setCookie(
+      response,
+      await this.auth.refresh(this.refreshToken(headers.cookie)),
+    );
   }
 
+  /** Revokes the refresh session and clears its cookie. */
   @Public()
   @Post('logout')
+  @ApiCookieAuth('refresh-cookie')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Отозвать refresh token',
     description: 'Выданный access token действует до истечения срока.',
   })
   @ApiNoContentResponse()
-  @ApiBadRequestResponse()
+  @ApiForbiddenResponse({
+    description: 'Отсутствует заголовок защиты от CSRF.',
+  })
   @ApiUnauthorizedResponse()
-  logout(@Body() dto: RefreshDto) {
-    return this.auth.logout(dto.refreshToken);
+  async logout(
+    @Headers() headers: Record<string, string | undefined>,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(headers['x-requested-with']);
+    await this.auth.logout(this.refreshToken(headers.cookie));
+    response.clearCookie('refreshToken', this.cookieOptions());
+  }
+
+  private checkCsrf(value: string | undefined) {
+    if (value !== 'XMLHttpRequest') throw new ForbiddenException();
+  }
+
+  private refreshToken(cookie: string | undefined): string {
+    const token = cookie
+      ?.split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith('refreshToken='))
+      ?.slice('refreshToken='.length);
+    if (!token || token.length > 4096) throw new UnauthorizedException();
+    return token;
+  }
+
+  private cookieOptions() {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict' as const,
+      path: '/api/auth',
+    };
+  }
+
+  private setCookie(
+    response: CookieResponse,
+    tokens: { accessToken: string; refreshToken: string },
+  ) {
+    response.cookie('refreshToken', tokens.refreshToken, {
+      ...this.cookieOptions(),
+      maxAge: REFRESH_SESSION_TTL_SECONDS * 1000,
+    });
+    return { accessToken: tokens.accessToken };
   }
 }
