@@ -4,5 +4,4 @@ export interface LoginCredentials {
 }
 export interface TokenPair {
   accessToken: string;
-  refreshToken: string;
 }

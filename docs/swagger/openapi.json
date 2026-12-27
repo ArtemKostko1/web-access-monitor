@@ -4,7 +4,25 @@
     "/api/auth/login": {
       "post": {
         "operationId": "AuthController_login",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "description": "Защита от CSRF; значение: XMLHttpRequest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -17,11 +35,18 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "Refresh token устанавливается в HttpOnly cookie.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenPairDto"
+                  "$ref": "#/components/schemas/AccessTokenDto"
                 }
               }
             }
@@ -33,7 +58,7 @@
             "description": ""
           },
           "403": {
-            "description": "Учётная запись заблокирована после проверки учётных данных.",
+            "description": "Учётная запись заблокирована после проверки учётных данных либо отсутствует заголовок защиты от CSRF.",
             "content": {
               "application/json": {
                 "schema": {
@@ -72,35 +97,55 @@
       "post": {
         "description": "Предыдущий refresh token становится недействительным.",
         "operationId": "AuthController_refresh",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshDto"
-              }
+        "parameters": [
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "description": "Защита от CSRF; значение: XMLHttpRequest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Обновлённый refresh token устанавливается в HttpOnly cookie.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenPairDto"
+                  "$ref": "#/components/schemas/AccessTokenDto"
                 }
               }
             }
           },
-          "400": {
-            "description": ""
-          },
           "401": {
             "description": ""
+          },
+          "403": {
+            "description": "Отсутствует заголовок защиты от CSRF."
           }
         },
+        "security": [
+          {
+            "refresh-cookie": []
+          }
+        ],
         "summary": "Обновить пару токенов",
         "tags": [
           "Авторизация"
@@ -111,28 +156,41 @@
       "post": {
         "description": "Выданный access token действует до истечения срока.",
         "operationId": "AuthController_logout",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshDto"
-              }
+        "parameters": [
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "description": "Защита от CSRF; значение: XMLHttpRequest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "204": {
             "description": ""
           },
-          "400": {
-            "description": ""
-          },
           "401": {
             "description": ""
+          },
+          "403": {
+            "description": "Отсутствует заголовок защиты от CSRF."
           }
         },
+        "security": [
+          {
+            "refresh-cookie": []
+          }
+        ],
         "summary": "Отозвать refresh token",
         "tags": [
           "Авторизация"
@@ -300,6 +358,11 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "type": "http"
+      },
+      "refresh-cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "refreshToken"
       }
     },
     "schemas": {
@@ -324,33 +387,15 @@
           "password"
         ]
       },
-      "TokenPairDto": {
+      "AccessTokenDto": {
         "type": "object",
         "properties": {
           "accessToken": {
             "type": "string"
-          },
-          "refreshToken": {
-            "type": "string"
           }
         },
         "required": [
-          "accessToken",
-          "refreshToken"
-        ]
-      },
-      "RefreshDto": {
-        "type": "object",
-        "properties": {
-          "refreshToken": {
-            "type": "string",
-            "writeOnly": true,
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        },
-        "required": [
-          "refreshToken"
+          "accessToken"
         ]
       },
       "Role": {

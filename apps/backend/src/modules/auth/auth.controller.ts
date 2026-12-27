@@ -1,18 +1,46 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Headers,
+  HttpCode,
+  Post,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiHeader,
+  ApiCookieAuth,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { LoginDto, RefreshDto, TokenPairDto } from './dto/auth.dto.js';
+import { LoginDto, AccessTokenDto } from './dto/auth.dto.js';
 import { Public } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
 
+type CookieOptions = {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'strict';
+  path: string;
+  maxAge?: number;
+};
+type CookieResponse = {
+  cookie(name: string, value: string, options: CookieOptions): void;
+  clearCookie(name: string, options: CookieOptions): void;
+};
+
 @ApiTags('Авторизация')
+@ApiHeader({
+  name: 'X-Requested-With',
+  required: true,
+  description: 'Защита от CSRF; значение: XMLHttpRequest',
+})
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -21,11 +49,16 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Вход по имени пользователя и паролю' })
-  @ApiOkResponse({ type: TokenPairDto })
+  @ApiOkResponse({
+    type: AccessTokenDto,
+    description: 'Refresh token устанавливается в HttpOnly cookie.',
+    headers: { 'Set-Cookie': { schema: { type: 'string' } } },
+  })
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
   @ApiForbiddenResponse({
-    description: 'Учётная запись заблокирована после проверки учётных данных.',
+    description:
+      'Учётная запись заблокирована после проверки учётных данных либо отсутствует заголовок защиты от CSRF.',
     schema: {
       type: 'object',
       required: ['statusCode', 'code', 'message'],
@@ -36,35 +69,98 @@ export class AuthController {
       },
     },
   })
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Headers('x-requested-with') csrf: string,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(csrf);
+    return this.setCookie(response, await this.auth.login(dto));
   }
 
   @Public()
   @Post('refresh')
+  @ApiCookieAuth('refresh-cookie')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Обновить пару токенов',
     description: 'Предыдущий refresh token становится недействительным.',
   })
-  @ApiOkResponse({ type: TokenPairDto })
-  @ApiBadRequestResponse()
+  @ApiOkResponse({
+    type: AccessTokenDto,
+    description: 'Обновлённый refresh token устанавливается в HttpOnly cookie.',
+    headers: { 'Set-Cookie': { schema: { type: 'string' } } },
+  })
+  @ApiForbiddenResponse({
+    description: 'Отсутствует заголовок защиты от CSRF.',
+  })
   @ApiUnauthorizedResponse()
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken);
+  async refresh(
+    @Headers('cookie') cookie: string | undefined,
+    @Headers('x-requested-with') csrf: string,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(csrf);
+    return this.setCookie(
+      response,
+      await this.auth.refresh(this.refreshToken(cookie)),
+    );
   }
 
   @Public()
   @Post('logout')
+  @ApiCookieAuth('refresh-cookie')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Отозвать refresh token',
     description: 'Выданный access token действует до истечения срока.',
   })
   @ApiNoContentResponse()
-  @ApiBadRequestResponse()
+  @ApiForbiddenResponse({
+    description: 'Отсутствует заголовок защиты от CSRF.',
+  })
   @ApiUnauthorizedResponse()
-  logout(@Body() dto: RefreshDto) {
-    return this.auth.logout(dto.refreshToken);
+  async logout(
+    @Headers('cookie') cookie: string | undefined,
+    @Headers('x-requested-with') csrf: string,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(csrf);
+    await this.auth.logout(this.refreshToken(cookie));
+    response.clearCookie('refreshToken', this.cookieOptions());
+  }
+
+  private checkCsrf(value: string | undefined) {
+    if (value !== 'XMLHttpRequest') throw new ForbiddenException();
+  }
+
+  private refreshToken(cookie: string | undefined): string {
+    const token = cookie
+      ?.split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith('refreshToken='))
+      ?.slice('refreshToken='.length);
+    if (!token || token.length > 4096) throw new UnauthorizedException();
+    return token;
+  }
+
+  private cookieOptions() {
+    return {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict' as const,
+      path: '/api/auth',
+    };
+  }
+
+  private setCookie(
+    response: CookieResponse,
+    tokens: { accessToken: string; refreshToken: string },
+  ) {
+    response.cookie('refreshToken', tokens.refreshToken, {
+      ...this.cookieOptions(),
+      maxAge: 86400000,
+    });
+    return { accessToken: tokens.accessToken };
   }
 }

@@ -21,17 +21,26 @@ function docker(args, options = {}) {
   return execFileSync('docker', args, { encoding: 'utf8', ...options });
 }
 
-async function request(path, { method = 'GET', body, token } = {}) {
+async function request(
+  path,
+  { method = 'GET', body, token, cookie, csrf = true } = {},
+) {
   const response = await fetch(base + path, {
     method,
     headers: {
       ...(body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { cookie: cookie.split(';')[0] } : {}),
+      ...(csrf ? { 'x-requested-with': 'XMLHttpRequest' } : {}),
     },
     body: body && JSON.stringify(body),
   });
   const text = await response.text();
-  return { status: response.status, body: text && JSON.parse(text) };
+  return {
+    status: response.status,
+    body: text && JSON.parse(text),
+    cookie: response.headers.get('set-cookie'),
+  };
 }
 
 async function login(username = 'admin', password = 'password123') {
@@ -143,6 +152,66 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     }
   });
 
+  it('sets a persistent HttpOnly refresh cookie without exposing the token', async () => {
+    const result = await login();
+    assert.equal(result.status, 200);
+    assert.ok(result.body.accessToken);
+    assert.equal(result.body.refreshToken, undefined);
+    assert.match(result.cookie, /HttpOnly/i);
+    assert.match(result.cookie, /SameSite=Strict/i);
+    assert.match(result.cookie, /Max-Age=/i);
+  });
+
+  it('marks the refresh cookie secure in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      assert.match((await login()).cookie, /(?:^|;\s*)Secure(?:;|$)/i);
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  });
+
+  it('rejects cookie-based actions without the CSRF header', async () => {
+    const first = await login();
+    assert.equal(
+      (
+        await request('/auth/login', {
+          method: 'POST',
+          body: { username: 'admin', password: 'password123' },
+          csrf: false,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/auth/refresh', {
+          method: 'POST',
+          cookie: first.cookie,
+          csrf: false,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/auth/logout', {
+          method: 'POST',
+          cookie: first.cookie,
+          csrf: false,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await request('/auth/refresh', { method: 'POST', cookie: first.cookie }))
+        .status,
+      200,
+    );
+  });
+
   it('authenticates, validates credentials and restricts access tokens', async () => {
     assert.equal((await request('/users')).status, 401);
     assert.equal((await login('admin', 'wrong')).status, 401);
@@ -157,7 +226,11 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       200,
     );
     assert.equal(
-      (await request('/users', { token: result.body.refreshToken })).status,
+      (
+        await request('/users', {
+          token: result.cookie.split(';')[0].split('=')[1],
+        })
+      ).status,
       401,
     );
     assert.equal((await request('/users', { token: 'invalid' })).status, 401);
@@ -167,35 +240,35 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
   });
 
   it('rotates refresh tokens only once and revokes them on logout', async () => {
-    const { body: first } = await login();
+    const first = await login();
     const rotated = await request('/auth/refresh', {
       method: 'POST',
-      body: { refreshToken: first.refreshToken },
+      cookie: first.cookie,
     });
     assert.equal(rotated.status, 200);
+    assert.ok(rotated.body.accessToken);
+    assert.equal(rotated.body.refreshToken, undefined);
+    assert.match(rotated.cookie, /HttpOnly/i);
     assert.equal(
       (
         await request('/auth/refresh', {
           method: 'POST',
-          body: { refreshToken: first.refreshToken },
+          cookie: first.cookie,
         })
       ).status,
       401,
     );
-    assert.equal(
-      (
-        await request('/auth/logout', {
-          method: 'POST',
-          body: { refreshToken: rotated.body.refreshToken },
-        })
-      ).status,
-      204,
-    );
+    const logout = await request('/auth/logout', {
+      method: 'POST',
+      cookie: rotated.cookie,
+    });
+    assert.equal(logout.status, 204);
+    assert.match(logout.cookie, /Expires=Thu, 01 Jan 1970/i);
     assert.equal(
       (
         await request('/auth/refresh', {
           method: 'POST',
-          body: { refreshToken: rotated.body.refreshToken },
+          cookie: rotated.cookie,
         })
       ).status,
       401,
@@ -210,7 +283,8 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       body: { username: 'analyst', password: 'password123', role: 'ANALYST' },
     });
     assert.equal(created.status, 201);
-    const { body: analyst } = await login('analyst');
+    const analystLogin = await login('analyst');
+    const analyst = analystLogin.body;
     assert.equal(
       (await request('/users', { token: analyst.accessToken })).status,
       403,
@@ -233,7 +307,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       (
         await request('/auth/refresh', {
           method: 'POST',
-          body: { refreshToken: analyst.refreshToken },
+          cookie: analystLogin.cookie,
         })
       ).status,
       401,
@@ -241,7 +315,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     const unknown = await login('missing-user', 'wrong');
     const wrongPassword = await login('analyst', 'wrong');
     assert.equal(unknown.status, 401);
-    assert.deepEqual(wrongPassword, unknown);
+    assert.deepEqual(wrongPassword.body, unknown.body);
     const blocked = await login('analyst');
     assert.equal(blocked.status, 403);
     assert.equal(blocked.body.code, 'ACCOUNT_BLOCKED');
