@@ -1,13 +1,6 @@
 import { baseApi } from './base-api';
 
-interface LoginCredentials {
-  username: string;
-  password: string;
-}
-interface TokenPair {
-  accessToken: string;
-  refreshToken: string;
-}
+import type { LoginCredentials, TokenPair } from '../types/auth';
 
 const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({

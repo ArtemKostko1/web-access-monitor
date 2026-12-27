@@ -12,7 +12,8 @@ import {
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useForm } from 'react-hook-form';
 import * as yup from 'yup';
-import { useLoginMutation } from '../../store/api/auth-api';
+import { useLoginMutation } from '../../api/auth-api';
+import './LoginForm.css';
 
 const schema = yup.object({
   username: yup.string().trim().required('Обязательное поле'),
@@ -20,7 +21,7 @@ const schema = yup.object({
 });
 type Credentials = yup.InferType<typeof schema>;
 
-export function LoginPage({
+export function LoginForm({
   onLogin,
 }: {
   onLogin: (accessToken: string) => void;
@@ -49,13 +50,25 @@ export function LoginPage({
       onLogin(tokens.accessToken);
       window.history.replaceState(null, '', '/');
     } catch (error) {
-      setMessage(
+      const isBlocked =
         typeof error === 'object' &&
-          error !== null &&
-          'status' in error &&
-          (error.status === 401 || error.status === 400)
-          ? 'Неверные данные пользователя'
-          : 'Не удалось связаться с сервером. Попробуйте ещё раз',
+        error !== null &&
+        'status' in error &&
+        error.status === 403 &&
+        'data' in error &&
+        typeof error.data === 'object' &&
+        error.data !== null &&
+        'code' in error.data &&
+        error.data.code === 'ACCOUNT_BLOCKED';
+      setMessage(
+        isBlocked
+          ? 'Учётная запись заблокирована'
+          : typeof error === 'object' &&
+              error !== null &&
+              'status' in error &&
+              (error.status === 401 || error.status === 400)
+            ? 'Неверные данные пользователя'
+            : 'Не удалось связаться с сервером. Попробуйте ещё раз',
       );
     } finally {
       reset();
@@ -63,19 +76,13 @@ export function LoginPage({
   };
 
   return (
-    <Center
-      component="main"
-      mih="100vh"
-      px="md"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
+    <Center component="main" mih="100vh" px="md" className="login-page">
       <Paper withBorder p="xl" w="100%" maw={400}>
         <form
-          onSubmit={handleSubmit(submit)}
+          onSubmit={(event) => {
+            setMessage('');
+            void handleSubmit(submit)(event);
+          }}
           onChange={() => setMessage('')}
           noValidate
         >

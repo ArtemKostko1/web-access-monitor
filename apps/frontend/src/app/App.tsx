@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Title } from '@mantine/core';
-import { LoginPage } from './components/auth/LoginPage';
+import { LoginPage } from '../pages/LoginPage/LoginPage';
 
 export default function App() {
   const [accessToken, setAccessToken] = useState<string | null>(null);

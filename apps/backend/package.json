@@ -11,9 +11,9 @@
     "start": "node dist/main.js",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node --test --test-concurrency=1 test/auth.unit.test.mjs test/auth.integration.test.mjs",
-    "test:unit": "pnpm build && node --test test/auth.unit.test.mjs",
-    "test:integration": "pnpm build && node --test test/auth.integration.test.mjs",
+    "test": "pnpm build && node --test --test-concurrency=1 \"src/**/*.unit.test.mjs\" \"test/integration/**/*.integration.test.mjs\"",
+    "test:unit": "pnpm build && node --test \"src/**/*.unit.test.mjs\"",
+    "test:integration": "pnpm build && node --test \"test/integration/**/*.integration.test.mjs\"",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "swagger:generate": "nest build && node dist/generate-swagger.js"

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { serverAddress } from './config/environment.js';
+import { serverAddress } from './common/config/environment.js';
 import { setupSwagger } from './swagger.js';
 
 async function bootstrap(): Promise<void> {

@@ -121,7 +121,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
         stdio: 'pipe',
       },
     );
-    const { AppModule } = await import('../dist/app.module.js');
+    const { AppModule } = await import('../../dist/app.module.js');
     app = await NestFactory.create(AppModule, { logger: false });
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
@@ -238,7 +238,14 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       ).status,
       401,
     );
-    assert.equal((await login('analyst')).status, 401);
+    const unknown = await login('missing-user', 'wrong');
+    const wrongPassword = await login('analyst', 'wrong');
+    assert.equal(unknown.status, 401);
+    assert.deepEqual(wrongPassword, unknown);
+    const blocked = await login('analyst');
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.body.code, 'ACCOUNT_BLOCKED');
+    assert.equal(blocked.body.message, 'Учётная запись заблокирована');
   });
 
   it('rejects user IDs outside the documented integer range', async () => {
