@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Stack, Text, Title } from '@mantine/core';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
+import { SERVER_UNAVAILABLE } from '../api/base-api';
 import {
   useRefreshMutation,
   useActivityMutation,
@@ -26,7 +27,9 @@ function isInactive(error: unknown): boolean {
   );
 }
 
-export default function App() {
+export default function App({
+  reload = () => window.location.reload(),
+}: { reload?: () => void } = {}) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -36,6 +39,12 @@ export default function App() {
   const [logout, { isLoading: loggingOut }] = useLogoutMutation();
   const currentSession = useRef<string | null>(null);
   const generation = useRef(0);
+  useEffect(() => {
+    const handleUnavailable = () => setUnavailable(true);
+    window.addEventListener(SERVER_UNAVAILABLE, handleUnavailable);
+    return () =>
+      window.removeEventListener(SERVER_UNAVAILABLE, handleUnavailable);
+  }, []);
   useEffect(
     () =>
       listenForLogout((id) => {
@@ -150,13 +159,25 @@ export default function App() {
     };
   }, [authenticated, activity, refresh]);
 
+  useEffect(() => {
+    if (checking) return;
+    const syncAddress = () => {
+      const path = unavailable ? '/server-error' : accessToken ? '/' : '/login';
+      if (window.location.pathname !== path)
+        window.history.replaceState(null, '', path);
+    };
+    syncAddress();
+    window.addEventListener('popstate', syncAddress);
+    return () => window.removeEventListener('popstate', syncAddress);
+  }, [checking, unavailable, accessToken]);
+
   if (checking) return null;
 
   if (unavailable)
     return (
       <Stack>
         <Text>Не удалось связаться с сервером</Text>
-        <Button onClick={() => window.location.reload()}>Повторить</Button>
+        <Button onClick={reload}>Повторить</Button>
       </Stack>
     );
 
