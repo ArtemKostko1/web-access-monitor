@@ -12,7 +12,7 @@ Read the component's `AGENTS.md` before working in it. An implementation agent a
 - Domain terminology: [glossary](docs/GLOSSARY.md).
 - Planning or implementing a feature: [SDD workflow](docs/workflows/sdd.md).
 - Architecture or component boundaries: [architecture](docs/architecture.md).
-- Branches, pull requests or CI: [GitHub Flow](docs/rules/github-flow.md).
+- Branches, pull requests or CI: [GitHub Flow](docs/rules/github-flow.md). When preparing or creating a pull request, use the [pull request template](.github/pull_request_template.md).
 - Creating a commit: [commit rules](docs/rules/commit.md).
 - Writing or updating code comments: [comment rules](docs/rules/comments.md).
 - Database schema changes: [migration rules](docs/rules/migration.md).
