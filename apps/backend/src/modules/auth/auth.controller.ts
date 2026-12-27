@@ -37,7 +37,7 @@ type CookieResponse = {
 
 @ApiTags('Авторизация')
 @ApiHeader({
-  name: 'X-Requested-With',
+  name: 'x-requested-with',
   required: true,
   description: 'Защита от CSRF; значение: XMLHttpRequest',
 })
@@ -45,6 +45,7 @@ type CookieResponse = {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Authenticates credentials and returns an access token while setting a refresh cookie. */
   @Public()
   @Post('login')
   @HttpCode(200)
@@ -60,24 +61,40 @@ export class AuthController {
     description:
       'Учётная запись заблокирована после проверки учётных данных либо отсутствует заголовок защиты от CSRF.',
     schema: {
-      type: 'object',
-      required: ['statusCode', 'code', 'message'],
-      properties: {
-        statusCode: { type: 'integer', example: 403 },
-        code: { type: 'string', example: 'ACCOUNT_BLOCKED' },
-        message: { type: 'string', example: 'Учётная запись заблокирована' },
-      },
+      anyOf: [
+        {
+          type: 'object',
+          required: ['statusCode', 'code', 'message'],
+          properties: {
+            statusCode: { type: 'integer', example: 403 },
+            code: { type: 'string', example: 'ACCOUNT_BLOCKED' },
+            message: {
+              type: 'string',
+              example: 'Учётная запись заблокирована',
+            },
+          },
+        },
+        {
+          type: 'object',
+          required: ['statusCode', 'message'],
+          properties: {
+            statusCode: { type: 'integer', example: 403 },
+            message: { type: 'string', example: 'Forbidden' },
+          },
+        },
+      ],
     },
   })
   async login(
     @Body() dto: LoginDto,
-    @Headers('x-requested-with') csrf: string,
+    @Headers() headers: Record<string, string | undefined>,
     @Res({ passthrough: true }) response: CookieResponse,
   ) {
-    this.checkCsrf(csrf);
+    this.checkCsrf(headers['x-requested-with']);
     return this.setCookie(response, await this.auth.login(dto));
   }
 
+  /** Rotates a valid refresh cookie and returns its new access token. */
   @Public()
   @Post('refresh')
   @ApiCookieAuth('refresh-cookie')
@@ -96,17 +113,17 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse()
   async refresh(
-    @Headers('cookie') cookie: string | undefined,
-    @Headers('x-requested-with') csrf: string,
+    @Headers() headers: Record<string, string | undefined>,
     @Res({ passthrough: true }) response: CookieResponse,
   ) {
-    this.checkCsrf(csrf);
+    this.checkCsrf(headers['x-requested-with']);
     return this.setCookie(
       response,
-      await this.auth.refresh(this.refreshToken(cookie)),
+      await this.auth.refresh(this.refreshToken(headers.cookie)),
     );
   }
 
+  /** Revokes the refresh session and clears its cookie. */
   @Public()
   @Post('logout')
   @ApiCookieAuth('refresh-cookie')
@@ -121,12 +138,11 @@ export class AuthController {
   })
   @ApiUnauthorizedResponse()
   async logout(
-    @Headers('cookie') cookie: string | undefined,
-    @Headers('x-requested-with') csrf: string,
+    @Headers() headers: Record<string, string | undefined>,
     @Res({ passthrough: true }) response: CookieResponse,
   ) {
-    this.checkCsrf(csrf);
-    await this.auth.logout(this.refreshToken(cookie));
+    this.checkCsrf(headers['x-requested-with']);
+    await this.auth.logout(this.refreshToken(headers.cookie));
     response.clearCookie('refreshToken', this.cookieOptions());
   }
 

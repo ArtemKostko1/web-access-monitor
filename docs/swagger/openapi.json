@@ -6,18 +6,10 @@
         "operationId": "AuthController_login",
         "parameters": [
           {
-            "name": "X-Requested-With",
+            "name": "x-requested-with",
             "in": "header",
             "description": "Защита от CSRF; значение: XMLHttpRequest",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-requested-with",
-            "required": true,
-            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -62,26 +54,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "code",
-                    "message"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "type": "integer",
-                      "example": 403
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "statusCode",
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "statusCode": {
+                          "type": "integer",
+                          "example": 403
+                        },
+                        "code": {
+                          "type": "string",
+                          "example": "ACCOUNT_BLOCKED"
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Учётная запись заблокирована"
+                        }
+                      }
                     },
-                    "code": {
-                      "type": "string",
-                      "example": "ACCOUNT_BLOCKED"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "Учётная запись заблокирована"
+                    {
+                      "type": "object",
+                      "required": [
+                        "statusCode",
+                        "message"
+                      ],
+                      "properties": {
+                        "statusCode": {
+                          "type": "integer",
+                          "example": 403
+                        },
+                        "message": {
+                          "type": "string",
+                          "example": "Forbidden"
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -99,18 +112,10 @@
         "operationId": "AuthController_refresh",
         "parameters": [
           {
-            "name": "X-Requested-With",
+            "name": "x-requested-with",
             "in": "header",
             "description": "Защита от CSRF; значение: XMLHttpRequest",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-requested-with",
-            "required": true,
-            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -158,18 +163,10 @@
         "operationId": "AuthController_logout",
         "parameters": [
           {
-            "name": "X-Requested-With",
+            "name": "x-requested-with",
             "in": "header",
             "description": "Защита от CSRF; значение: XMLHttpRequest",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-requested-with",
-            "required": true,
-            "in": "header",
             "schema": {
               "type": "string"
             }

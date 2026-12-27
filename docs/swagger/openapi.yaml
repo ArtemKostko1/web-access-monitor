@@ -5,15 +5,10 @@ paths:
       operationId: AuthController_login
       parameters:
         - &a1
-          name: X-Requested-With
+          name: x-requested-with
           in: header
           description: "Защита от CSRF; значение: XMLHttpRequest"
           required: true
-          schema:
-            type: string
-        - name: x-requested-with
-          required: true
-          in: header
           schema:
             type: string
       requestBody:
@@ -43,21 +38,33 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - statusCode
-                  - code
-                  - message
-                properties:
-                  statusCode:
-                    type: integer
-                    example: 403
-                  code:
-                    type: string
-                    example: ACCOUNT_BLOCKED
-                  message:
-                    type: string
-                    example: Учётная запись заблокирована
+                anyOf:
+                  - type: object
+                    required:
+                      - statusCode
+                      - code
+                      - message
+                    properties:
+                      statusCode:
+                        type: integer
+                        example: 403
+                      code:
+                        type: string
+                        example: ACCOUNT_BLOCKED
+                      message:
+                        type: string
+                        example: Учётная запись заблокирована
+                  - type: object
+                    required:
+                      - statusCode
+                      - message
+                    properties:
+                      statusCode:
+                        type: integer
+                        example: 403
+                      message:
+                        type: string
+                        example: Forbidden
       summary: Вход по имени пользователя и паролю
       tags: &a2
         - Авторизация
@@ -67,11 +74,6 @@ paths:
       operationId: AuthController_refresh
       parameters:
         - *a1
-        - name: x-requested-with
-          required: true
-          in: header
-          schema:
-            type: string
       responses:
         "200":
           description: Обновлённый refresh token устанавливается в HttpOnly cookie.
@@ -97,11 +99,6 @@ paths:
       operationId: AuthController_logout
       parameters:
         - *a1
-        - name: x-requested-with
-          required: true
-          in: header
-          schema:
-            type: string
       responses:
         "204":
           description: ""
