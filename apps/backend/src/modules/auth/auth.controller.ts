@@ -22,7 +22,6 @@ import {
 import { LoginDto, AccessTokenDto } from './dto/auth.dto.js';
 import { Public } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { REFRESH_SESSION_TTL_SECONDS } from './auth.config.js';
 
 type CookieOptions = {
   httpOnly: boolean;
@@ -124,6 +123,31 @@ export class AuthController {
     );
   }
 
+  @Public()
+  @Post('activity')
+  @ApiCookieAuth('refresh-cookie')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Подтвердить активность пользователя' })
+  @ApiOkResponse({
+    type: AccessTokenDto,
+    description: 'Обновлённый refresh token устанавливается в HttpOnly cookie.',
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'Сессия недействительна или истекла из-за неактивности (код SESSION_INACTIVE).',
+  })
+  @ApiForbiddenResponse({
+    description: 'Отсутствует заголовок защиты от CSRF.',
+  })
+  async activity(
+    @Headers() headers: Record<string, string | undefined>,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(headers['x-requested-with']);
+    const token = this.refreshToken(headers.cookie);
+    return this.setCookie(response, await this.auth.refresh(token, true));
+  }
+
   /** Revokes the refresh session and clears its cookie. */
   @Public()
   @Post('logout')
@@ -176,7 +200,7 @@ export class AuthController {
   ) {
     response.cookie('refreshToken', tokens.refreshToken, {
       ...this.cookieOptions(),
-      maxAge: REFRESH_SESSION_TTL_SECONDS * 1000,
+      maxAge: 400 * 24 * 60 * 60 * 1000,
     });
     return { accessToken: tokens.accessToken };
   }

@@ -159,7 +159,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(result.body.refreshToken, undefined);
     assert.match(result.cookie, /HttpOnly/i);
     assert.match(result.cookie, /SameSite=Strict/i);
-    assert.match(result.cookie, /Max-Age=86400(?:;|$)/i);
+    assert.match(result.cookie, /Max-Age=34560000(?:;|$)/i);
     const refreshToken = result.cookie.split(';')[0].split('=')[1];
     const payload = new JwtService({ secret }).verify(refreshToken);
     assert.equal(payload.exp - payload.iat, 86400);
@@ -252,7 +252,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.ok(rotated.body.accessToken);
     assert.equal(rotated.body.refreshToken, undefined);
     assert.match(rotated.cookie, /HttpOnly/i);
-    assert.match(rotated.cookie, /Max-Age=86400(?:;|$)/i);
+    assert.match(rotated.cookie, /Max-Age=34560000(?:;|$)/i);
     assert.equal(
       (
         await request('/auth/refresh', {
@@ -361,5 +361,134 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(admins.length, 1);
     assert.equal(admins[0].role, 'ADMIN');
     assert.ok(Number.isInteger(admins[0].id) && admins[0].id > 1);
+  });
+  it('expires a session after one hour without confirmed activity', async () => {
+    const first = await login();
+    const refresh = first.cookie.split(';')[0].split('=')[1];
+    const { jti } = new JwtService({ secret }).verify(refresh);
+    const age = (interval) =>
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        {
+          input: `UPDATE "RefreshSession" SET "lastActivityAt" = now() - interval '${interval}' WHERE "id" = '${jti}'`,
+          stdio: 'pipe',
+        },
+      );
+    age('59 minutes');
+    const valid = await request('/auth/refresh', {
+      method: 'POST',
+      cookie: first.cookie,
+    });
+    assert.equal(valid.status, 200);
+    const rotated = new JwtService({ secret }).verify(
+      valid.cookie.split(';')[0].split('=')[1],
+    );
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `UPDATE "RefreshSession" SET "lastActivityAt" = now() - interval '61 minutes' WHERE "id" = '${rotated.jti}'`,
+        stdio: 'pipe',
+      },
+    );
+    const expired = await request('/auth/refresh', {
+      method: 'POST',
+      cookie: valid.cookie,
+    });
+    assert.equal(expired.status, 401);
+    assert.equal(expired.body.code, 'SESSION_INACTIVE');
+  });
+
+  it('only confirmed activity extends the current session', async () => {
+    const first = await login();
+    const id = new JwtService({ secret }).verify(
+      first.cookie.split(';')[0].split('=')[1],
+    ).jti;
+    const age = (interval) =>
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        {
+          input: `UPDATE "RefreshSession" SET "lastActivityAt" = now() - interval '${interval}' WHERE "id" = '${id}'`,
+          stdio: 'pipe',
+        },
+      );
+    age('59 minutes');
+    assert.equal(
+      (
+        await request('/auth/activity', {
+          method: 'POST',
+          cookie: first.cookie,
+          csrf: false,
+        })
+      ).status,
+      403,
+    );
+    const active = await request('/auth/activity', {
+      method: 'POST',
+      cookie: first.cookie,
+    });
+    assert.equal(active.status, 200);
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `UPDATE "RefreshSession" SET "lastActivityAt" = "lastActivityAt" - interval '2 minutes' WHERE "id" = '${id}'`,
+        stdio: 'pipe',
+      },
+    );
+    const current = await request('/auth/refresh', {
+      method: 'POST',
+      cookie: active.cookie,
+    });
+    assert.equal(current.status, 200);
+    age('61 minutes');
+    const expired = await request('/auth/activity', {
+      method: 'POST',
+      cookie: current.cookie,
+    });
+    assert.equal(expired.status, 401);
+    assert.equal(expired.body.code, 'SESSION_INACTIVE');
   });
 });

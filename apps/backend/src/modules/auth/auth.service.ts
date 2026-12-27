@@ -79,15 +79,14 @@ export class AuthService {
     if (!users.length || users[0].blocked) throw new UnauthorizedException();
   }
 
-  private async issue(userId: number) {
-    const id = randomUUID();
+  private async issue(userId: number, id: string = randomUUID()) {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(
-        { sub: String(userId), type: 'access' },
+        { sub: String(userId), type: 'access', sid: id },
         { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
       ),
       this.jwt.signAsync(
-        { sub: String(userId), type: 'refresh', jti: id },
+        { sub: String(userId), type: 'refresh', jti: id, nonce: randomUUID() },
         { expiresIn: REFRESH_SESSION_TTL_SECONDS },
       ),
     ]);
@@ -109,6 +108,7 @@ export class AuthService {
     try {
       const identity = await this.jwt.verifyAsync<TokenIdentity>(token, {
         algorithms: ['HS256'],
+        ignoreExpiration: type === 'refresh',
       });
       if (
         identity.type !== type ||
@@ -125,24 +125,43 @@ export class AuthService {
   }
 
   /** Consumes a refresh token and issues its replacement once. */
-  async refresh(token: string) {
+  async refresh(token: string, active = false) {
     const identity = await this.verify(token, 'refresh');
     const userId = Number(identity.sub);
-    const pair = await this.issue(userId);
+    const pair = await this.issue(userId, identity.jti);
     await this.db.$transaction(async (tx) => {
       await this.lockActiveUser(tx, userId);
-      const consumed = await tx.refreshSession.deleteMany({
-        where: {
-          id: identity.jti,
-          userId,
-          tokenHash: tokenHash(token),
-          expiresAt: { gt: new Date() },
+      const session = await tx.refreshSession.findUnique({
+        where: { id: identity.jti },
+      });
+      if (
+        !session ||
+        session.userId !== userId ||
+        session.tokenHash !== tokenHash(token)
+      )
+        throw new UnauthorizedException();
+      this.checkInactivity(session.lastActivityAt);
+      if (session.expiresAt <= new Date()) throw new UnauthorizedException();
+      await tx.refreshSession.update({
+        where: { id: session.id },
+        data: {
+          tokenHash: pair.session.tokenHash,
+          expiresAt: pair.session.expiresAt,
+          ...(active ? { lastActivityAt: new Date() } : {}),
         },
       });
-      if (consumed.count !== 1) throw new UnauthorizedException();
-      await tx.refreshSession.create({ data: pair.session });
     });
     return pair.tokens;
+  }
+
+  private checkInactivity(lastActivityAt: Date) {
+    if (Date.now() - lastActivityAt.getTime() >= 60 * 60 * 1000) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: 'SESSION_INACTIVE',
+        message: 'Session expired due to inactivity',
+      });
+    }
   }
 
   /** Revokes the supplied refresh token. */
@@ -158,7 +177,15 @@ export class AuthService {
   }
 
   /** Returns the current account or rejects access when it is blocked or missing. */
-  async findActiveUser(userId: number): Promise<UserDto> {
+  async findActiveUser(userId: number, sessionId?: string): Promise<UserDto> {
+    if (sessionId) {
+      const session = await this.db.refreshSession.findUnique({
+        where: { id: sessionId },
+      });
+      if (!session || session.userId !== userId)
+        throw new UnauthorizedException();
+      this.checkInactivity(session.lastActivityAt);
+    }
     const user = await this.db.user.findUnique({
       where: { id: userId },
       select: publicUser,

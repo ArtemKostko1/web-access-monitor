@@ -20,12 +20,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   async validate(payload: AccessTokenPayload) {
     if (
       payload.type !== 'access' ||
+      typeof payload.sid !== 'string' ||
       typeof payload.sub !== 'string' ||
       !/^[1-9]\d{0,9}$/.test(payload.sub) ||
       Number(payload.sub) > 2147483647
     ) {
       throw new UnauthorizedException();
     }
-    return this.auth.findActiveUser(Number(payload.sub));
+    return this.auth.findActiveUser(Number(payload.sub), payload.sid);
   }
 }

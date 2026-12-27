@@ -7,10 +7,14 @@ const authApi = baseApi.injectEndpoints({
     login: builder.mutation<AccessTokenResponse, LoginCredentials>({
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),
     }),
+    activity: builder.mutation<AccessTokenResponse, void>({
+      query: () => ({ url: 'auth/activity', method: 'POST' }),
+    }),
     refresh: builder.mutation<AccessTokenResponse, void>({
       query: () => ({ url: 'auth/refresh', method: 'POST' }),
     }),
   }),
 });
 
-export const { useLoginMutation, useRefreshMutation } = authApi;
+export const { useLoginMutation, useRefreshMutation, useActivityMutation } =
+  authApi;
