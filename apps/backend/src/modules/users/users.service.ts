@@ -18,16 +18,23 @@ export class UsersService {
   async createUser(dto: CreateUserDto): Promise<UserDto> {
     const passwordHash = await hash('Temp1234', 12);
     try {
-      const user = await this.db.user.create({
-        data: {
-          fullName: dto.fullName.trim(),
-          mustChangePassword: true,
-          username: dto.username,
-          department: { connect: { id: dto.departmentId } },
-          passwordHash,
-          role: { connect: { code: dto.role } },
-        },
-        select: publicUser,
+      const user = await this.db.$transaction(async (tx) => {
+        const departments = await tx.$queryRaw<
+          { id: number }[]
+        >`SELECT id FROM departments WHERE id = ${dto.departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
+        if (!departments.length)
+          throw new BadRequestException('Подразделение не найдено');
+        return tx.user.create({
+          data: {
+            fullName: dto.fullName.trim(),
+            mustChangePassword: true,
+            username: dto.username,
+            department: { connect: { id: dto.departmentId } },
+            passwordHash,
+            role: { connect: { code: dto.role } },
+          },
+          select: publicUser,
+        });
       });
       return toUserDto(user);
     } catch (error) {

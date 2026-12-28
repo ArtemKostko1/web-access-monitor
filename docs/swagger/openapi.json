@@ -57,7 +57,11 @@
                   "anyOf": [
                     {
                       "type": "object",
-                      "required": ["statusCode", "code", "message"],
+                      "required": [
+                        "statusCode",
+                        "code",
+                        "message"
+                      ],
                       "properties": {
                         "statusCode": {
                           "type": "integer",
@@ -75,7 +79,10 @@
                     },
                     {
                       "type": "object",
-                      "required": ["statusCode", "message"],
+                      "required": [
+                        "statusCode",
+                        "message"
+                      ],
                       "properties": {
                         "statusCode": {
                           "type": "integer",
@@ -94,7 +101,9 @@
           }
         },
         "summary": "Вход по имени пользователя и паролю",
-        "tags": ["Авторизация"]
+        "tags": [
+          "Авторизация"
+        ]
       }
     },
     "/api/auth/refresh": {
@@ -143,7 +152,9 @@
           }
         ],
         "summary": "Обновить пару токенов",
-        "tags": ["Авторизация"]
+        "tags": [
+          "Авторизация"
+        ]
       }
     },
     "/api/auth/activity": {
@@ -184,7 +195,9 @@
           }
         ],
         "summary": "Подтвердить активность пользователя",
-        "tags": ["Авторизация"]
+        "tags": [
+          "Авторизация"
+        ]
       }
     },
     "/api/auth/logout": {
@@ -219,7 +232,9 @@
           }
         ],
         "summary": "Отозвать refresh token",
-        "tags": ["Авторизация"]
+        "tags": [
+          "Авторизация"
+        ]
       }
     },
     "/api/users": {
@@ -254,7 +269,9 @@
           }
         ],
         "summary": "Получить список учётных записей",
-        "tags": ["Пользователи"]
+        "tags": [
+          "Пользователи"
+        ]
       },
       "post": {
         "description": "Требуется роль ADMIN.",
@@ -300,7 +317,9 @@
           }
         ],
         "summary": "Создать учётную запись",
-        "tags": ["Пользователи"]
+        "tags": [
+          "Пользователи"
+        ]
       }
     },
     "/api/users/{id}/blocked": {
@@ -359,7 +378,9 @@
           }
         ],
         "summary": "Заблокировать или возобновить доступ",
-        "tags": ["Пользователи"]
+        "tags": [
+          "Пользователи"
+        ]
       }
     },
     "/api/departments": {
@@ -394,7 +415,160 @@
           }
         ],
         "summary": "Получить список подразделений",
-        "tags": ["Подразделения"]
+        "tags": [
+          "Подразделения"
+        ]
+      },
+      "post": {
+        "description": "Требуется роль ADMIN.",
+        "operationId": "DepartmentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Создать подразделение",
+        "tags": [
+          "Подразделения"
+        ]
+      }
+    },
+    "/api/departments/{id}": {
+      "patch": {
+        "description": "Требуется роль ADMIN.",
+        "operationId": "DepartmentsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Изменить название подразделения",
+        "tags": [
+          "Подразделения"
+        ]
+      },
+      "delete": {
+        "description": "Требуется роль ADMIN.",
+        "operationId": "DepartmentsController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "В подразделении есть сотрудники"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Мягко удалить подразделение без сотрудников",
+        "tags": [
+          "Подразделения"
+        ]
       }
     }
   },
@@ -436,7 +610,10 @@
             "maxLength": 72
           }
         },
-        "required": ["username", "password"]
+        "required": [
+          "username",
+          "password"
+        ]
       },
       "AccessTokenDto": {
         "type": "object",
@@ -445,11 +622,17 @@
             "type": "string"
           }
         },
-        "required": ["accessToken"]
+        "required": [
+          "accessToken"
+        ]
       },
       "Role": {
         "type": "string",
-        "enum": ["ADMIN", "ANALYST", "EMPLOYEE"]
+        "enum": [
+          "ADMIN",
+          "ANALYST",
+          "EMPLOYEE"
+        ]
       },
       "UserDto": {
         "type": "object",
@@ -475,7 +658,13 @@
             "type": "boolean"
           }
         },
-        "required": ["id", "fullName", "username", "role", "blocked"]
+        "required": [
+          "id",
+          "fullName",
+          "username",
+          "role",
+          "blocked"
+        ]
       },
       "CreateUserDto": {
         "type": "object",
@@ -503,7 +692,12 @@
             ]
           }
         },
-        "required": ["departmentId", "username", "fullName", "role"]
+        "required": [
+          "departmentId",
+          "username",
+          "fullName",
+          "role"
+        ]
       },
       "SetBlockedDto": {
         "type": "object",
@@ -512,7 +706,9 @@
             "type": "boolean"
           }
         },
-        "required": ["blocked"]
+        "required": [
+          "blocked"
+        ]
       },
       "DepartmentDto": {
         "type": "object",
@@ -525,7 +721,23 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"]
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "DepartmentNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Отдел маркетинга",
+            "description": "Непустое название в одну строку"
+          }
+        },
+        "required": [
+          "name"
+        ]
       }
     }
   }
