@@ -110,8 +110,8 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       }
     }
     const passwordHash = hashSync('password123', 4);
-    const sql = `INSERT INTO "User" ("username", "passwordHash", "roleId", "updatedAt")
-      SELECT 'admin', '${passwordHash}', "id", now() FROM "Role" WHERE "code" = 'ADMIN';`;
+    const sql = `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt")
+      SELECT 'admin', '${passwordHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ADMIN';`;
     docker(
       [
         'exec',
@@ -150,6 +150,164 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     } finally {
       if (started) docker(['rm', '-f', container], { stdio: 'pipe' });
     }
+  });
+
+  it('lets an administrator retrieve departments for account creation', async () => {
+    const token = (await login()).body.accessToken;
+    const result = await request('/departments', { token });
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      result.body.map(({ name }) => name),
+      [
+        'Центр мониторинга и администрации',
+        'Отдел маркетинга',
+        'Бухгалтерия',
+        'Отдел кадров',
+        'Отдел закупок',
+        'IT отдел',
+        'Отдел поддержки',
+        'Отдел безопасности',
+        'Отдел качества',
+      ],
+    );
+    const inserted = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `INSERT INTO departments (name) VALUES ('Тестовое подразделение') RETURNING id`,
+    ])
+      .trim()
+      .split('\n')[0];
+    const updated = await request('/departments', { token });
+    assert.equal(updated.status, 200);
+    assert.deepEqual(updated.body.at(-1), {
+      id: Number(inserted),
+      name: 'Тестовое подразделение',
+    });
+    assert.equal(updated.body.length, result.body.length + 1);
+    assert.equal((await request('/departments')).status, 401);
+  });
+
+  it('requires an existing department and preserves the account association', async () => {
+    const token = (await login()).body.accessToken;
+    const account = {
+      username: 'department-test',
+      password: 'password123',
+      role: 'EMPLOYEE',
+    };
+    assert.equal(
+      (await request('/users', { method: 'POST', token, body: account }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: { ...account, departmentId: 999999 },
+        })
+      ).status,
+      400,
+    );
+    const created = await request('/users', {
+      method: 'POST',
+      token,
+      body: { ...account, departmentId: 1 },
+    });
+    assert.equal(created.status, 201);
+    const actual = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `SELECT d.name FROM "User" u JOIN departments d ON d.id = u."departmentId" WHERE u.username = 'department-test'`,
+    ]).trim();
+    assert.equal(actual, 'Центр мониторинга и администрации');
+    assert.equal(
+      (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: { ...account, departmentId: 1 },
+        })
+      ).status,
+      409,
+    );
+  });
+
+  it('migrates existing accounts and enforces the database relationship', () => {
+    docker(['exec', container, 'createdb', '-U', 'postgres', 'migration_test']);
+    const sql = (input, db = 'migration_test') =>
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          db,
+          '-At',
+        ],
+        { input, stdio: 'pipe' },
+      );
+    for (const migration of [
+      '20261224000000_auth',
+      '20261224010000_numeric_user_roles',
+      '20261227173033_session_inactivity',
+    ]) {
+      sql(
+        readFileSync(
+          resolve(`prisma/migrations/${migration}/migration.sql`),
+          'utf8',
+        ),
+      );
+    }
+    sql(
+      `INSERT INTO "User" ("username", "passwordHash", "roleId", "updatedAt") SELECT 'existing', 'legacy-hash', id, now() FROM "Role" WHERE code = 'ADMIN';`,
+    );
+    sql(
+      readFileSync(
+        resolve('prisma/migrations/20261228175111_departments/migration.sql'),
+        'utf8',
+      ),
+    );
+    assert.equal(
+      sql(
+        `SELECT u.username || '|' || u."passwordHash" || '|' || d.name FROM "User" u JOIN departments d ON d.id = u."departmentId";`,
+      ).trim(),
+      'existing|legacy-hash|Центр мониторинга и администрации',
+    );
+    assert.throws(() =>
+      sql(
+        `UPDATE "User" SET "departmentId" = NULL WHERE username = 'existing';`,
+      ),
+    );
+    assert.throws(() =>
+      sql(
+        `UPDATE "User" SET "departmentId" = 999999 WHERE username = 'existing';`,
+      ),
+    );
+    assert.throws(() =>
+      sql(
+        `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'existing', 'hash', id, 1, now() FROM "Role" WHERE code = 'ADMIN';`,
+      ),
+    );
   });
 
   it('sets a persistent HttpOnly refresh cookie without exposing the token', async () => {
@@ -256,7 +414,12 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       const result = await request('/users', {
         method: 'POST',
         token: admin.accessToken,
-        body: { username: `policy${index}`, password, role: 'ANALYST' },
+        body: {
+          username: `policy${index}`,
+          password,
+          role: 'ANALYST',
+          departmentId: 1,
+        },
       });
       assert.equal(result.status, index < 2 ? 201 : 400, password);
       if (index >= 2)
@@ -279,7 +442,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
         'auth_test',
       ],
       {
-        input: `INSERT INTO "User" ("username", "passwordHash", "roleId", "updatedAt") SELECT 'legacy', '${legacyHash}', "id", now() FROM "Role" WHERE "code" = 'ANALYST';`,
+        input: `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'legacy', '${legacyHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ANALYST';`,
         stdio: 'pipe',
       },
     );
@@ -328,7 +491,12 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     const created = await request('/users', {
       method: 'POST',
       token: admin.accessToken,
-      body: { username: 'analyst', password: 'password123', role: 'ANALYST' },
+      body: {
+        username: 'analyst',
+        password: 'password123',
+        role: 'ANALYST',
+        departmentId: 1,
+      },
     });
     assert.equal(created.status, 201);
     const analystLogin = await login('analyst');

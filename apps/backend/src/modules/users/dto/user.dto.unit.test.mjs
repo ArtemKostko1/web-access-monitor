@@ -7,7 +7,7 @@ import { CreateUserDto } from '../../../../dist/modules/users/dto/user.dto.js';
 const pipe = new ValidationPipe({ transform: true });
 const validate = (password) =>
   pipe.transform(
-    { username: 'account', password, role: 'ANALYST' },
+    { username: 'account', password, role: 'ANALYST', departmentId: 1 },
     { type: 'body', metatype: CreateUserDto },
   );
 

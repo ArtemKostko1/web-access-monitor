@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -34,6 +35,7 @@ export class UsersService {
       const user = await this.db.user.create({
         data: {
           username: dto.username,
+          department: { connect: { id: dto.departmentId } },
           passwordHash,
           role: { connect: { code: dto.role } },
         },
@@ -48,6 +50,14 @@ export class UsersService {
         error.code === 'P2002'
       ) {
         throw new ConflictException('Username уже занят');
+      }
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2025'
+      ) {
+        throw new BadRequestException('Подразделение не найдено');
       }
       throw error;
     }

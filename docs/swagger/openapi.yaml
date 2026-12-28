@@ -214,6 +214,29 @@ paths:
       security: *a5
       summary: Заблокировать или возобновить доступ
       tags: *a6
+  /api/departments:
+    get:
+      description: Требуется роль ADMIN.
+      operationId: DepartmentsController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentDto"
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Получить список подразделений
+      tags:
+        - Подразделения
 info:
   title: Web Access Monitor API
   description: Серверный API мониторинга и ограничения доступа
@@ -282,6 +305,10 @@ components:
     CreateUserDto:
       type: object
       properties:
+        departmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
         username:
           type: string
           example: employee01
@@ -297,6 +324,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Role"
       required:
+        - departmentId
         - username
         - password
         - role
@@ -307,3 +335,14 @@ components:
           type: boolean
       required:
         - blocked
+    DepartmentDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+      required:
+        - id
+        - name
