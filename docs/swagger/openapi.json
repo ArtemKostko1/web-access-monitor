@@ -1,6 +1,49 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/auth/me": {
+      "get": {
+        "operationId": "AuthController_currentAccount",
+        "parameters": [
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "description": "Защита от CSRF; значение: XMLHttpRequest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Получить роль текущей учётной записи",
+        "tags": [
+          "Авторизация"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -298,11 +341,7 @@
             "schema": {
               "minimum": 1,
               "default": 1,
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Object"
-                }
-              ]
+              "type": "integer"
             }
           },
           {
@@ -313,11 +352,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Object"
-                }
-              ]
+              "type": "integer"
             }
           },
           {
@@ -751,6 +786,29 @@
       }
     },
     "schemas": {
+      "Role": {
+        "type": "string",
+        "enum": [
+          "ADMIN",
+          "ANALYST",
+          "EMPLOYEE"
+        ]
+      },
+      "CurrentAccountDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -800,18 +858,6 @@
         },
         "required": [
           "password"
-        ]
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
-      },
-      "Role": {
-        "type": "string",
-        "enum": [
-          "ADMIN",
-          "ANALYST",
-          "EMPLOYEE"
         ]
       },
       "ListedUserDto": {

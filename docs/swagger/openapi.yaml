@@ -1,8 +1,8 @@
 openapi: 3.0.0
 paths:
-  /api/auth/login:
-    post:
-      operationId: AuthController_login
+  /api/auth/me:
+    get:
+      operationId: AuthController_currentAccount
       parameters:
         - &a1
           name: x-requested-with
@@ -11,6 +11,27 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentAccountDto"
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Получить роль текущей учётной записи
+      tags: &a2
+        - Авторизация
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters:
+        - *a1
       requestBody:
         required: true
         content:
@@ -66,8 +87,7 @@ paths:
                         type: string
                         example: Forbidden
       summary: Вход по имени пользователя и паролю
-      tags: &a2
-        - Авторизация
+      tags: *a2
   /api/auth/refresh:
     post:
       description: Предыдущий refresh token становится недействительным.
@@ -167,8 +187,7 @@ paths:
           schema:
             minimum: 1
             default: 1
-            allOf:
-              - $ref: "#/components/schemas/Object"
+            type: integer
         - name: pageSize
           required: false
           in: query
@@ -176,8 +195,7 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
-            allOf:
-              - $ref: "#/components/schemas/Object"
+            type: integer
         - name: fullName
           required: false
           in: query
@@ -432,6 +450,20 @@ components:
       in: cookie
       name: refreshToken
   schemas:
+    Role:
+      type: string
+      enum:
+        - ADMIN
+        - ANALYST
+        - EMPLOYEE
+    CurrentAccountDto:
+      type: object
+      properties:
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+      required:
+        - role
     LoginDto:
       type: object
       properties:
@@ -469,15 +501,6 @@ components:
           pattern: ^[A-Za-z0-9]{8,72}$
       required:
         - password
-    Object:
-      type: object
-      properties: {}
-    Role:
-      type: string
-      enum:
-        - ADMIN
-        - ANALYST
-        - EMPLOYEE
     ListedUserDto:
       type: object
       properties:

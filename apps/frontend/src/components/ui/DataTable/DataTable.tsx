@@ -10,6 +10,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
+/** Renders configured columns and stable record keys, forwarding sorting, actions and footer controls to the caller. */
 export function DataTable<T>({
   title,
   columns,

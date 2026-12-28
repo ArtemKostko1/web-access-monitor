@@ -1,3 +1,5 @@
+import { skipToken } from '@reduxjs/toolkit/query';
+import { useCurrentAccountQuery } from '../api/auth-api';
 import { Center, Loader, Stack, Text } from '@mantine/core';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout/AppLayout';
@@ -41,6 +43,12 @@ export function AppRouter({
   onHome,
 }: AppRouterProps) {
   const location = useLocation();
+  const account = useCurrentAccountQuery(
+    accessToken && !mustChangePassword ? accessToken : skipToken,
+  );
+  const showEmployees =
+    account.currentData?.role === 'ADMIN' ||
+    account.currentData?.role === 'ANALYST';
   if (checking)
     return (
       <Center mih="100dvh">
@@ -88,6 +96,7 @@ export function AppRouter({
               onLogout={onLogout}
               loggingOut={loggingOut}
               showNavigation={!mustChangePassword}
+              showEmployees={showEmployees}
             />
           }
         >
@@ -108,7 +117,17 @@ export function AppRouter({
           <Route
             path={paths.employees}
             element={
-              accessToken ? <EmployeesPage accessToken={accessToken} /> : null
+              account.isLoading || account.isFetching ? (
+                <Center>
+                  <Loader aria-label="Проверка роли" />
+                </Center>
+              ) : account.isError ? (
+                <Text role="alert">Не удалось проверить права доступа</Text>
+              ) : showEmployees && accessToken ? (
+                <EmployeesPage accessToken={accessToken} />
+              ) : (
+                <Navigate to={paths.home} replace />
+              )
             }
           />
         </Route>

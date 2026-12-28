@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Headers,
+  Get,
   HttpCode,
   Post,
   Res,
@@ -21,7 +22,12 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { LoginDto, AccessTokenDto, ChangePasswordDto } from './dto/auth.dto.js';
+import {
+  LoginDto,
+  AccessTokenDto,
+  ChangePasswordDto,
+  CurrentAccountDto,
+} from './dto/auth.dto.js';
 import { Public, AllowPasswordChange } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
 
@@ -46,6 +52,19 @@ type CookieResponse = {
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  /** Returns the authenticated account's current role. */
+  @Get('me')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Получить роль текущей учётной записи' })
+  @ApiOkResponse({ type: CurrentAccountDto })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  currentAccount(
+    @Req() request: { user: CurrentAccountDto },
+  ): CurrentAccountDto {
+    return { role: request.user.role };
+  }
 
   /** Authenticates credentials and returns an access token while setting a refresh cookie. */
   @Public()

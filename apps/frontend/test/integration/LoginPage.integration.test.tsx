@@ -53,6 +53,10 @@ it('восстанавливает сессию после входа и пов�
   let hasRefreshCookie = false;
   const fetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
+    if (url.pathname === '/api/auth/me')
+      return new Response(JSON.stringify({ role: 'ADMIN' }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
     if (request.method !== 'POST' || request.credentials !== 'same-origin') {
       return new Response(null, { status: 401 });
     }
@@ -93,8 +97,11 @@ it('восстанавливает сессию после входа и пов�
   expect(
     await screen.findByRole('heading', { name: 'Главная' }),
   ).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledTimes(3);
-  const request = fetch.mock.calls[2][0];
+  const sessionCalls = fetch.mock.calls.filter(
+    ([request]) => new URL(request.url).pathname !== '/api/auth/me',
+  );
+  expect(sessionCalls).toHaveLength(3);
+  const request = sessionCalls[2][0];
   expect(request.url).toMatch(/\/api\/auth\/refresh$/);
   expect(request.headers.get('x-requested-with')).toBe('XMLHttpRequest');
   expect(window.localStorage.length).toBe(0);
@@ -415,11 +422,13 @@ it('сообщает серверу о действиях и не считает
   showApp(true);
   await screen.findByRole('heading', { name: 'Главная' });
   await waitFor(() => expect(tick).toBeDefined());
+  const sessionCalls = () =>
+    fetch.mock.calls.filter(
+      ([request]) => new URL(request.url).pathname !== '/api/auth/me',
+    );
   tick?.();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(new URL(fetch.mock.calls[1][0].url).pathname).toBe(
-    '/api/auth/refresh',
-  );
+  await waitFor(() => expect(sessionCalls()).toHaveLength(2));
+  expect(new URL(sessionCalls()[1][0].url).pathname).toBe('/api/auth/refresh');
   for (const [index, event] of [
     () => fireEvent.click(window),
     () => fireEvent.keyDown(window),
@@ -428,8 +437,8 @@ it('сообщает серверу о действиях и не считает
     await new Promise((resolve) => setTimeout(resolve, 30));
     event();
     tick?.();
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 3));
-    expect(new URL(fetch.mock.calls[index + 2][0].url).pathname).toBe(
+    await waitFor(() => expect(sessionCalls()).toHaveLength(index + 3));
+    expect(new URL(sessionCalls()[index + 2][0].url).pathname).toBe(
       '/api/auth/activity',
     );
   }
@@ -501,6 +510,10 @@ it('согласует одновременное восстановление �
   );
   let calls = 0;
   const fetch = vi.fn(async (request: Request) => {
+    if (new URL(request.url).pathname === '/api/auth/me')
+      return new Response(JSON.stringify({ role: 'ADMIN' }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
     expect(new URL(request.url).pathname).toBe('/api/auth/refresh');
     calls++;
     if (calls === 1) await firstResponse;
@@ -515,7 +528,7 @@ it('согласует одновременное восстановление �
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   expect(fetch).toHaveBeenCalledTimes(1);
   releaseFirst();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(calls).toBe(2));
   await waitFor(() =>
     expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
   );
