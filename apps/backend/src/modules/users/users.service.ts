@@ -8,32 +8,20 @@ import { hash } from 'bcryptjs';
 import { DatabaseService } from '../prisma/database.service.js';
 import type { CreateUserDto, UserDto } from './dto/user.dto.js';
 
-const publicUser = {
-  id: true,
-  username: true,
-  role: { select: { code: true } },
-  blocked: true,
-} as const;
-
-function toUserDto(user: {
-  id: number;
-  username: string;
-  role: { code: UserDto['role'] };
-  blocked: boolean;
-}): UserDto {
-  return { ...user, role: user.role.code };
-}
+import { publicUser, toUserDto } from './user-public.js';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly db: DatabaseService) {}
 
-  /** Creates an account with a unique username and the supplied role. */
+  /** Creates an account with a unique username and a temporary password. */
   async createUser(dto: CreateUserDto): Promise<UserDto> {
-    const passwordHash = await hash(dto.password, 12);
+    const passwordHash = await hash('Temp1234', 12);
     try {
       const user = await this.db.user.create({
         data: {
+          fullName: dto.fullName.trim(),
+          mustChangePassword: true,
           username: dto.username,
           department: { connect: { id: dto.departmentId } },
           passwordHash,

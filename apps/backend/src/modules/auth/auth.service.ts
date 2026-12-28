@@ -10,6 +10,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { DatabaseService } from '../prisma/database.service.js';
 import type { LoginDto } from './dto/auth.dto.js';
 import type { UserDto } from '../users/dto/user.dto.js';
+import { publicUser, toUserDto } from '../users/user-public.js';
 
 import type { TokenIdentity } from './types/token-payload.js';
 import {
@@ -21,21 +22,11 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-const publicUser = {
-  id: true,
-  username: true,
-  role: { select: { code: true } },
-  blocked: true,
+const activeUser = {
+  ...publicUser,
+  mustChangePassword: true,
+  deletedAt: true,
 } as const;
-
-function toUserDto(user: {
-  id: number;
-  username: string;
-  role: { code: UserDto['role'] };
-  blocked: boolean;
-}): UserDto {
-  return { ...user, role: user.role.code };
-}
 
 @Injectable()
 export class AuthService {
@@ -56,6 +47,8 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Неверные данные пользователя');
     }
+    if (user.mustChangePassword || user.deletedAt)
+      throw new UnauthorizedException();
     if (user.blocked) {
       throw new ForbiddenException({
         statusCode: 403,
@@ -73,10 +66,22 @@ export class AuthService {
 
   private async lockActiveUser(tx: Prisma.TransactionClient, userId: number) {
     // Serialize session issuance with blocking, which updates the same user row.
-    const users = await tx.$queryRaw<{ blocked: boolean }[]>`
-      SELECT "blocked" FROM "User" WHERE "id" = ${userId} FOR UPDATE
+    const users = await tx.$queryRaw<
+      {
+        blocked: boolean;
+        mustChangePassword: boolean;
+        deletedAt: Date | null;
+      }[]
+    >`
+      SELECT "blocked", "mustChangePassword", "deletedAt" FROM "User" WHERE "id" = ${userId} FOR UPDATE
     `;
-    if (!users.length || users[0].blocked) throw new UnauthorizedException();
+    if (
+      !users.length ||
+      users[0].blocked ||
+      users[0].mustChangePassword ||
+      users[0].deletedAt
+    )
+      throw new UnauthorizedException();
   }
 
   private async issue(userId: number, id: string = randomUUID()) {
@@ -188,9 +193,10 @@ export class AuthService {
     }
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      select: publicUser,
+      select: activeUser,
     });
-    if (!user || user.blocked) throw new UnauthorizedException();
+    if (!user || user.blocked || user.mustChangePassword || user.deletedAt)
+      throw new UnauthorizedException();
     return toUserDto(user);
   }
 }

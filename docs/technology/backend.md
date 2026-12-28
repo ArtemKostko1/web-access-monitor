@@ -19,7 +19,7 @@ Backend scripts are defined in `apps/backend/package.json`. Database schema chan
 
 ## Account data constraints
 
-`User.username` and `User.passwordHash` are `NOT NULL`, but PostgreSQL permits empty strings. The creation endpoint validates the username and password and stores only the password hash. Login does not apply the creation password rule. Empty usernames and hashes cannot authenticate.
+`User.username` and `User.passwordHash` are `NOT NULL`, but PostgreSQL permits empty strings. The creation endpoint validates the username and stores only the hash of the server-provided temporary password. Login checks the stored password without imposing a new-password creation rule. Empty usernames and hashes cannot authenticate.
 
 Database checks would also protect writes outside the API. No new check is added for task 07 because existing databases have not been audited and a check could fail during migration. Before introducing one, run this query against the target database and investigate any matching records.
 

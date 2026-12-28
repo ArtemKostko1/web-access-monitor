@@ -23,18 +23,15 @@ export class CreateUserDto {
   username!: string;
 
   @ApiProperty({
-    writeOnly: true,
-    minLength: 8,
-    maxLength: 72,
-    pattern: '^[a-zA-Z0-9]{8,72}$',
-    description: 'От 8 до 72 символов: только латинские буквы и цифры.',
+    example: 'Иван Иванов',
+    pattern: '^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])',
   })
   @IsString()
-  @Matches(/^[a-zA-Z0-9]{8,72}$/, {
-    message:
-      'Пароль должен содержать от 8 до 72 символов: только латинские буквы и цифры',
+  @Matches(/\S/, { message: 'ФИО обязательно' })
+  @Matches(/^(?![\s\S]*[\r\n\u0085\u2028\u2029])/, {
+    message: 'ФИО должно быть одной строкой',
   })
-  password!: string;
+  fullName!: string;
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   @IsEnum(Role)
@@ -44,6 +41,9 @@ export class CreateUserDto {
 export class UserDto {
   @ApiProperty({ type: 'integer', minimum: 1 })
   id!: number;
+
+  @ApiProperty()
+  fullName!: string;
 
   @ApiProperty()
   username!: string;
