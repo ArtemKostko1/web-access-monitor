@@ -7,6 +7,7 @@ import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
+import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage';
 import { paths } from './paths';
 
 interface AppRouterProps {
@@ -104,6 +105,12 @@ export function AppRouter({
             }
           />
           <Route index element={<HomePage />} />
+          <Route
+            path={paths.employees}
+            element={
+              accessToken ? <EmployeesPage accessToken={accessToken} /> : null
+            }
+          />
         </Route>
       </Route>
       <Route
