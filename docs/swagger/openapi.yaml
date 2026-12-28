@@ -7,7 +7,7 @@ paths:
         - &a1
           name: x-requested-with
           in: header
-          description: 'Защита от CSRF; значение: XMLHttpRequest'
+          description: "Защита от CSRF; значение: XMLHttpRequest"
           required: true
           schema:
             type: string
@@ -16,9 +16,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginDto'
+              $ref: "#/components/schemas/LoginDto"
       responses:
-        '200':
+        "200":
           description: Refresh token устанавливается в HttpOnly cookie.
           headers:
             Set-Cookie:
@@ -27,14 +27,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccessTokenDto'
-        '400':
-          description: ''
-        '401':
-          description: ''
-        '403':
-          description:
-            Учётная запись заблокирована после проверки учётных данных либо
+                $ref: "#/components/schemas/AccessTokenDto"
+        "400":
+          description: ""
+        "401":
+          description: ""
+        "403":
+          description: Учётная запись заблокирована после проверки учётных данных либо
             отсутствует заголовок защиты от CSRF.
           content:
             application/json:
@@ -76,7 +75,7 @@ paths:
       parameters:
         - *a1
       responses:
-        '200':
+        "200":
           description: Обновлённый refresh token устанавливается в HttpOnly cookie.
           headers:
             Set-Cookie:
@@ -85,10 +84,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccessTokenDto'
-        '401':
-          description: ''
-        '403':
+                $ref: "#/components/schemas/AccessTokenDto"
+        "401":
+          description: ""
+        "403":
           description: Отсутствует заголовок защиты от CSRF.
       security:
         - refresh-cookie: []
@@ -100,17 +99,16 @@ paths:
       parameters:
         - *a1
       responses:
-        '200':
+        "200":
           description: Обновлённый refresh token устанавливается в HttpOnly cookie.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccessTokenDto'
-        '401':
-          description:
-            Сессия недействительна или истекла из-за неактивности (код
+                $ref: "#/components/schemas/AccessTokenDto"
+        "401":
+          description: Сессия недействительна или истекла из-за неактивности (код
             SESSION_INACTIVE).
-        '403':
+        "403":
           description: Отсутствует заголовок защиты от CSRF.
       security:
         - refresh-cookie: []
@@ -123,15 +121,40 @@ paths:
       parameters:
         - *a1
       responses:
-        '204':
-          description: ''
-        '401':
-          description: ''
-        '403':
+        "204":
+          description: ""
+        "401":
+          description: ""
+        "403":
           description: Отсутствует заголовок защиты от CSRF.
       security:
         - refresh-cookie: []
       summary: Отозвать refresh token
+      tags: *a2
+  /api/auth/change-password:
+    post:
+      operationId: AuthController_changePassword
+      parameters:
+        - *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: Некорректный пароль или пароль совпадает с текущим (код
+            PASSWORD_UNCHANGED).
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Заменить временный пароль и завершить все сессии
       tags: *a2
   /api/users:
     get:
@@ -139,18 +162,18 @@ paths:
       operationId: UsersController_list
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/UserDto'
-        '401': &a3
-          description: ''
-        '403': &a4
-          description: ''
+                  $ref: "#/components/schemas/UserDto"
+        "401": &a3
+          description: ""
+        "403": &a4
+          description: ""
       security: &a5
         - access-token: []
       summary: Получить список учётных записей
@@ -165,20 +188,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateUserDto'
+              $ref: "#/components/schemas/CreateUserDto"
       responses:
-        '201':
-          description: ''
+        "201":
+          description: ""
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserDto'
-        '400':
-          description: ''
-        '401': *a3
-        '403': *a4
-        '409':
-          description: ''
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: ""
+        "401": *a3
+        "403": *a4
+        "409":
+          description: ""
       security: *a5
       summary: Создать учётную запись
       tags: *a6
@@ -199,20 +222,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SetBlockedDto'
+              $ref: "#/components/schemas/SetBlockedDto"
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserDto'
-        '400':
-          description: ''
-        '401': *a3
-        '403': *a4
-        '404':
-          description: ''
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: ""
+        "401": *a3
+        "403": *a4
+        "404":
+          description: ""
       security: *a5
       summary: Заблокировать или возобновить доступ
       tags: *a6
@@ -222,23 +245,106 @@ paths:
       operationId: DepartmentsController_list
       parameters: []
       responses:
-        '200':
-          description: ''
+        "200":
+          description: ""
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/DepartmentDto'
-        '401':
-          description: ''
-        '403':
-          description: ''
-      security:
+                  $ref: "#/components/schemas/DepartmentDto"
+        "401": &a7
+          description: ""
+        "403": &a8
+          description: ""
+      security: &a9
         - access-token: []
       summary: Получить список подразделений
-      tags:
+      tags: &a10
         - Подразделения
+    post:
+      description: Требуется роль ADMIN.
+      operationId: DepartmentsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentNameDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentDto"
+        "400":
+          description: ""
+        "401": *a7
+        "403": *a8
+      security: *a9
+      summary: Создать подразделение
+      tags: *a10
+  /api/departments/{id}:
+    patch:
+      description: Требуется роль ADMIN.
+      operationId: DepartmentsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentNameDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentDto"
+        "400":
+          description: ""
+        "401": *a7
+        "403": *a8
+        "404":
+          description: ""
+      security: *a9
+      summary: Изменить название подразделения
+      tags: *a10
+    delete:
+      description: Требуется роль ADMIN.
+      operationId: DepartmentsController_delete
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+        "401": *a7
+        "403": *a8
+        "404":
+          description: ""
+        "409":
+          description: В подразделении есть сотрудники
+      security: *a9
+      summary: Мягко удалить подразделение без сотрудников
+      tags: *a10
 info:
   title: Web Access Monitor API
   description: Серверный API мониторинга и ограничения доступа
@@ -278,8 +384,22 @@ components:
       properties:
         accessToken:
           type: string
+        mustChangePassword:
+          type: boolean
       required:
         - accessToken
+        - mustChangePassword
+    ChangePasswordDto:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 72
+          pattern: ^[A-Za-z0-9]{8,72}$
+      required:
+        - password
     Role:
       type: string
       enum:
@@ -298,7 +418,7 @@ components:
           type: string
         role:
           allOf:
-            - $ref: '#/components/schemas/Role'
+            - $ref: "#/components/schemas/Role"
         blocked:
           type: boolean
       required:
@@ -324,7 +444,7 @@ components:
           pattern: ^(?![\s\S]*[\r\n\u0085\u2028\u2029])
         role:
           allOf:
-            - $ref: '#/components/schemas/Role'
+            - $ref: "#/components/schemas/Role"
       required:
         - departmentId
         - username
@@ -347,4 +467,13 @@ components:
           type: string
       required:
         - id
+        - name
+    DepartmentNameDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Отдел маркетинга
+          description: Непустое название в одну строку
+      required:
         - name

@@ -6,15 +6,19 @@ import { HomePage } from '../pages/HomePage/HomePage';
 import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
+import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
 import { paths } from './paths';
 
 interface AppRouterProps {
   checking: boolean;
   authenticated: boolean;
+  accessToken: string | null;
+  mustChangePassword: boolean;
+  onPasswordChanged: () => void;
   unavailable: boolean;
   inactive: boolean;
   loggingOut: boolean;
-  onLogin: (token: string) => void;
+  onLogin: (token: string, mustChangePassword: boolean) => void;
   onLogout: () => void;
   onRetry: () => void;
   onHome: () => void;
@@ -24,6 +28,9 @@ interface AppRouterProps {
 export function AppRouter({
   checking,
   authenticated,
+  accessToken,
+  mustChangePassword,
+  onPasswordChanged,
   unavailable,
   inactive,
   loggingOut,
@@ -43,6 +50,13 @@ export function AppRouter({
     return <Navigate to={paths.serverError} replace />;
   if (!unavailable && location.pathname === paths.serverError)
     return <Navigate to={authenticated ? paths.home : paths.login} replace />;
+  if (
+    !unavailable &&
+    authenticated &&
+    mustChangePassword &&
+    location.pathname !== paths.changePassword
+  )
+    return <Navigate to={paths.changePassword} replace />;
   return (
     <Routes>
       <Route
@@ -68,8 +82,27 @@ export function AppRouter({
       />
       <Route element={<RequireAuth authenticated={authenticated} />}>
         <Route
-          element={<AppLayout onLogout={onLogout} loggingOut={loggingOut} />}
+          element={
+            <AppLayout
+              onLogout={onLogout}
+              loggingOut={loggingOut}
+              showNavigation={!mustChangePassword}
+            />
+          }
         >
+          <Route
+            path={paths.changePassword}
+            element={
+              mustChangePassword && accessToken ? (
+                <ChangePasswordPage
+                  accessToken={accessToken}
+                  onSuccess={onPasswordChanged}
+                />
+              ) : (
+                <Navigate to={paths.home} replace />
+              )
+            }
+          />
           <Route index element={<HomePage />} />
         </Route>
       </Route>

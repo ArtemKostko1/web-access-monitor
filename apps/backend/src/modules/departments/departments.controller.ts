@@ -1,24 +1,33 @@
-import { Controller, Get } from '@nestjs/common';
 import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiProperty,
+  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { Roles } from '../auth/guards/auth.guard.js';
-import { DatabaseService } from '../prisma/database.service.js';
-
-class DepartmentDto {
-  @ApiProperty({ type: 'integer', minimum: 1 })
-  id!: number;
-
-  @ApiProperty()
-  name!: string;
-}
+import { DepartmentDto, DepartmentNameDto } from './dto/department.dto.js';
+import { DepartmentsService } from './departments.service.js';
 
 @ApiTags('Подразделения')
 @ApiBearerAuth('access-token')
@@ -27,7 +36,7 @@ class DepartmentDto {
 @Roles(Role.ADMIN)
 @Controller('departments')
 export class DepartmentsController {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly departments: DepartmentsService) {}
 
   @Get()
   @ApiOperation({
@@ -36,9 +45,61 @@ export class DepartmentsController {
   })
   @ApiOkResponse({ type: DepartmentDto, isArray: true })
   list() {
-    return this.db.department.findMany({
-      select: { id: true, name: true },
-      orderBy: { id: 'asc' },
-    });
+    return this.departments.list();
+  }
+
+  @Post()
+  @ApiOperation({
+    summary: 'Создать подразделение',
+    description: 'Требуется роль ADMIN.',
+  })
+  @ApiCreatedResponse({ type: DepartmentDto })
+  @ApiBadRequestResponse()
+  create(@Body() dto: DepartmentNameDto) {
+    return this.departments.create(dto.name);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary: 'Изменить название подразделения',
+    description: 'Требуется роль ADMIN.',
+  })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
+  @ApiOkResponse({ type: DepartmentDto })
+  @ApiBadRequestResponse()
+  @ApiNotFoundResponse()
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DepartmentNameDto,
+  ) {
+    this.validateId(id);
+    return this.departments.update(id, dto.name);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Мягко удалить подразделение без сотрудников',
+    description: 'Требуется роль ADMIN.',
+  })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'В подразделении есть сотрудники' })
+  delete(@Param('id', ParseIntPipe) id: number) {
+    this.validateId(id);
+    return this.departments.delete(id);
+  }
+
+  private validateId(id: number) {
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
+      throw new BadRequestException('Недопустимый идентификатор подразделения');
   }
 }

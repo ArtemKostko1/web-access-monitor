@@ -9,19 +9,30 @@ import styles from './AppLayout.module.css';
 export function AppLayout({
   onLogout,
   loggingOut,
+  showNavigation = true,
 }: {
   onLogout: () => void;
   loggingOut: boolean;
+  showNavigation?: boolean;
 }) {
   const [opened, setOpened] = useState(false);
   return (
-    <div className={styles.layout}>
+    <div
+      className={
+        showNavigation
+          ? styles.layout
+          : `${styles.layout} ${styles.withoutNavigation}`
+      }
+    >
       <Header
         onToggle={() => setOpened(true)}
         onLogout={onLogout}
         loggingOut={loggingOut}
+        showNavigation={showNavigation}
       />
-      <Navbar opened={opened} onClose={() => setOpened(false)} />
+      {showNavigation && (
+        <Navbar opened={opened} onClose={() => setOpened(false)} />
+      )}
       <MainContent>
         <Outlet />
       </MainContent>

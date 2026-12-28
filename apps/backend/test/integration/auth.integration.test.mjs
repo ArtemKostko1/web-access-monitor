@@ -171,6 +171,95 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(result.body.passwordHash, undefined);
   });
 
+  it('requires a valid password change and revokes temporary sessions', async () => {
+    const first = await login('new-account', 'Temp1234');
+    const second = await login('new-account', 'Temp1234');
+    assert.equal(first.status, 200);
+    assert.equal(first.body.mustChangePassword, true);
+    const token = first.body.accessToken;
+    assert.equal((await request('/users', { token })).status, 403);
+    const rotated = await request('/auth/refresh', {
+      method: 'POST',
+      cookie: first.cookie,
+    });
+    assert.equal(rotated.body.mustChangePassword, true);
+    for (const password of [
+      'a'.repeat(7),
+      'a'.repeat(73),
+      'пароль123',
+      'password!',
+    ]) {
+      assert.equal(
+        (
+          await request('/auth/change-password', {
+            method: 'POST',
+            token,
+            body: { password },
+          })
+        ).status,
+        400,
+      );
+    }
+    const unchanged = await request('/auth/change-password', {
+      method: 'POST',
+      token,
+      body: { password: 'Temp1234' },
+    });
+    assert.equal(unchanged.status, 400);
+    assert.equal(unchanged.body.code, 'PASSWORD_UNCHANGED');
+    assert.equal(
+      (await login('new-account', 'Temp1234')).body.mustChangePassword,
+      true,
+    );
+    assert.equal((await request('/users', { token })).status, 403);
+    assert.equal(
+      (
+        await request('/auth/change-password', {
+          method: 'POST',
+          token,
+          body: { password: 'a'.repeat(8) },
+        })
+      ).status,
+      204,
+    );
+    assert.equal(
+      (
+        await request('/auth/change-password', {
+          method: 'POST',
+          token,
+          body: { password: 'another123' },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await request('/auth/refresh', {
+          method: 'POST',
+          cookie: rotated.cookie,
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await request('/auth/refresh', {
+          method: 'POST',
+          cookie: second.cookie,
+        })
+      ).status,
+      401,
+    );
+    assert.equal((await login('new-account', 'Temp1234')).status, 401);
+    const renewed = await login('new-account', 'a'.repeat(8));
+    assert.equal(renewed.status, 200);
+    assert.equal(renewed.body.mustChangePassword, false);
+    assert.equal(
+      (await request('/users', { token: renewed.body.accessToken })).status,
+      403,
+    );
+  });
+
   it('validates creation, enforces roles and reserves usernames', async () => {
     const token = (await login()).body.accessToken;
     const account = {
@@ -242,7 +331,10 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       `SELECT "fullName" || '|' || "blocked" || '|' || "mustChangePassword" || '|' || ("passwordHash" <> 'Temp1234') FROM "User" WHERE username = 'reserved-account'`,
     ]).trim();
     assert.equal(state, 'Тестовый сотрудник|false|true|true');
-    assert.equal((await login('reserved-account', 'Temp1234')).status, 401);
+    assert.equal(
+      (await login('reserved-account', 'Temp1234')).body.mustChangePassword,
+      true,
+    );
     docker([
       'exec',
       container,

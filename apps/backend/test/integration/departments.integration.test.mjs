@@ -1,0 +1,257 @@
+import 'reflect-metadata';
+import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { hashSync } from 'bcryptjs';
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+
+const container = `wam-test-${randomBytes(8).toString('hex')}`;
+const secret = 'integration-test-secret-at-least-32-characters';
+let app;
+let base;
+let started = false;
+
+function docker(args, options = {}) {
+  return execFileSync('docker', args, { encoding: 'utf8', ...options });
+}
+
+async function request(
+  path,
+  { method = 'GET', body, token, cookie, csrf = true } = {},
+) {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { cookie: cookie.split(';')[0] } : {}),
+      ...(csrf ? { 'x-requested-with': 'XMLHttpRequest' } : {}),
+    },
+    body: body && JSON.stringify(body),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: text && JSON.parse(text),
+    cookie: response.headers.get('set-cookie'),
+  };
+}
+
+async function login(username = 'admin', password = 'password123') {
+  return request('/auth/login', {
+    method: 'POST',
+    body: { username, password },
+  });
+}
+
+describe('department management with PostgreSQL', { timeout: 120000 }, () => {
+  before(async () => {
+    docker(
+      [
+        'run',
+        '--rm',
+        '-d',
+        '--name',
+        container,
+        '-p',
+        '127.0.0.1::5432',
+        '-e',
+        'POSTGRES_PASSWORD=test_password',
+        '-e',
+        'POSTGRES_DB=auth_test',
+        'postgres:17-bookworm',
+      ],
+      { stdio: 'pipe' },
+    );
+    started = true;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        docker(
+          [
+            'exec',
+            container,
+            'pg_isready',
+            '-U',
+            'postgres',
+            '-d',
+            'auth_test',
+          ],
+          { stdio: 'pipe' },
+        );
+        break;
+      } catch (error) {
+        if (attempt === 59) throw error;
+        await delay(500);
+      }
+    }
+    const port = docker(['port', container, '5432']).trim().split(':').at(-1);
+    process.env.DATABASE_URL = `postgresql://postgres:test_password@127.0.0.1:${port}/auth_test`;
+    process.env.JWT_SECRET = secret;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        execFileSync(
+          process.execPath,
+          [resolve('node_modules/prisma/build/index.js'), 'migrate', 'deploy'],
+          {
+            env: process.env,
+            stdio: 'pipe',
+          },
+        );
+        break;
+      } catch (error) {
+        if (attempt === 5) throw error;
+        await delay(1000);
+      }
+    }
+    const passwordHash = hashSync('password123', 4);
+    const sql = `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt")
+      SELECT 'admin', 'admin', '${passwordHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ADMIN';`;
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: sql,
+        stdio: 'pipe',
+      },
+    );
+    const { AppModule } = await import('../../dist/app.module.js');
+    app = await NestFactory.create(AppModule, { logger: false });
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.listen(0, '127.0.0.1');
+    base = `${await app.getUrl()}/api`;
+  });
+
+  after(async () => {
+    try {
+      await app?.close();
+    } finally {
+      if (started) docker(['rm', '-f', container], { stdio: 'pipe' });
+    }
+  });
+
+  it('creates, renames and deletes departments through the API', async () => {
+    const token = (await login()).body.accessToken;
+    assert.equal(
+      (
+        await request('/departments', {
+          method: 'POST',
+          body: { name: 'Test' },
+        })
+      ).status,
+      401,
+    );
+    for (const name of ['', '   ', 'first\nsecond']) {
+      assert.equal(
+        (
+          await request('/departments', {
+            method: 'POST',
+            token,
+            body: { name },
+          })
+        ).status,
+        400,
+      );
+    }
+    const created = await request('/departments', {
+      method: 'POST',
+      token,
+      body: { name: '  Новый отдел  ' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, 'Новый отдел');
+    const id = created.body.id;
+    const updated = await request(`/departments/${id}`, {
+      method: 'PATCH',
+      token,
+      body: { name: 'Новый отдел 2' },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.name, 'Новый отдел 2');
+    assert.ok(
+      (await request('/departments', { token })).body.some(
+        (item) => item.id === id && item.name === 'Новый отдел 2',
+      ),
+    );
+    assert.equal(
+      (await request(`/departments/${id}`, { method: 'DELETE', token })).status,
+      204,
+    );
+    assert.equal(
+      (await request('/departments', { token })).body.some(
+        (item) => item.id === id,
+      ),
+      false,
+    );
+    assert.equal(
+      (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: {
+            fullName: 'Test User',
+            username: 'deleted-dept',
+            role: 'EMPLOYEE',
+            departmentId: id,
+          },
+        })
+      ).status,
+      400,
+    );
+    const stored = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `SELECT ("deletedAt" IS NOT NULL)::text FROM departments WHERE id = ${id}`,
+    ]).trim();
+    assert.equal(stored, 'true');
+    assert.equal(
+      (await request(`/departments/${id}`, { method: 'DELETE', token })).status,
+      404,
+    );
+    assert.equal(
+      (
+        await request(`/departments/${id}`, {
+          method: 'PATCH',
+          token,
+          body: { name: 'X' },
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await request('/departments/0', { method: 'DELETE', token })).status,
+      400,
+    );
+    assert.equal(
+      (await request('/departments/1', { method: 'DELETE', token })).status,
+      409,
+    );
+  });
+});

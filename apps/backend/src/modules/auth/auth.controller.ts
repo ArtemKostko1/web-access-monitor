@@ -6,10 +6,12 @@ import {
   HttpCode,
   Post,
   Res,
+  Req,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -19,8 +21,8 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { LoginDto, AccessTokenDto } from './dto/auth.dto.js';
-import { Public } from './guards/auth.guard.js';
+import { LoginDto, AccessTokenDto, ChangePasswordDto } from './dto/auth.dto.js';
+import { Public, AllowPasswordChange } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
 
 type CookieOptions = {
@@ -172,6 +174,33 @@ export class AuthController {
     response.clearCookie('refreshToken', this.cookieOptions());
   }
 
+  @AllowPasswordChange()
+  @Post('change-password')
+  @HttpCode(204)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Заменить временный пароль и завершить все сессии' })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({
+    description:
+      'Некорректный пароль или пароль совпадает с текущим (код PASSWORD_UNCHANGED).',
+  })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @Headers() headers: Record<string, string | undefined>,
+    @Req() request: { user: { id: number; sessionId: string } },
+    @Res({ passthrough: true }) response: CookieResponse,
+  ) {
+    this.checkCsrf(headers['x-requested-with']);
+    await this.auth.changePassword(
+      request.user.id,
+      request.user.sessionId,
+      dto.password,
+    );
+    response.clearCookie('refreshToken', this.cookieOptions());
+  }
+
   private checkCsrf(value: string | undefined) {
     if (value !== 'XMLHttpRequest') throw new ForbiddenException();
   }
@@ -197,12 +226,19 @@ export class AuthController {
 
   private setCookie(
     response: CookieResponse,
-    tokens: { accessToken: string; refreshToken: string },
+    tokens: {
+      accessToken: string;
+      refreshToken: string;
+      mustChangePassword: boolean;
+    },
   ) {
     response.cookie('refreshToken', tokens.refreshToken, {
       ...this.cookieOptions(),
       maxAge: 400 * 24 * 60 * 60 * 1000,
     });
-    return { accessToken: tokens.accessToken };
+    return {
+      accessToken: tokens.accessToken,
+      mustChangePassword: tokens.mustChangePassword,
+    };
   }
 }

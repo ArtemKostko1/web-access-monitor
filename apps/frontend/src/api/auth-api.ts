@@ -7,6 +7,17 @@ const authApi = baseApi.injectEndpoints({
     login: builder.mutation<AccessTokenResponse, LoginCredentials>({
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),
     }),
+    changePassword: builder.mutation<
+      void,
+      { password: string; accessToken: string }
+    >({
+      query: ({ password, accessToken }) => ({
+        url: 'auth/change-password',
+        method: 'POST',
+        body: { password },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+    }),
     activity: builder.mutation<AccessTokenResponse, void>({
       query: () => ({ url: 'auth/activity', method: 'POST' }),
     }),
@@ -21,6 +32,7 @@ const authApi = baseApi.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useChangePasswordMutation,
   useRefreshMutation,
   useActivityMutation,
   useLogoutMutation,

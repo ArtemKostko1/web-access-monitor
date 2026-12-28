@@ -2,7 +2,7 @@
 
 Create commits only when authorized. Review the diff and include only files belonging to the task. Keep credentials and local environment files out of commits.
 
-Use Conventional Commits with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`. Keep the subject at most 72 characters and use the imperative mood, for example `feat: add daily access limits`.
+Use Conventional Commits with `feat`, `fix`, `refactor`, `test`, `docs` or `chore`.
 
 Group changes into logical steps and create one commit per step. Add a body only when it explains why the change was made. Run the relevant checks before committing and report any failures.
 
