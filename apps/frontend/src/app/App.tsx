@@ -31,6 +31,7 @@ export default function App({
   reload = () => window.location.reload(),
 }: { reload?: () => void } = {}) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [checking, setChecking] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [inactive, setInactive] = useState(false);
@@ -58,7 +59,10 @@ export default function App({
       }),
     [],
   );
-  const pending = useRef<Promise<{ accessToken: string }> | null>(null);
+  const pending = useRef<Promise<{
+    accessToken: string;
+    mustChangePassword: boolean;
+  }> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +74,7 @@ export default function App({
           if (active && generation.current === currentGeneration) {
             currentSession.current = sessionId(result.accessToken);
             setAccessToken(result.accessToken);
+            setMustChangePassword(result.mustChangePassword);
           }
         },
         (error: unknown) => {
@@ -132,6 +137,7 @@ export default function App({
             ) {
               currentSession.current = sessionId(result.accessToken);
               setAccessToken(result.accessToken);
+              setMustChangePassword(result.mustChangePassword);
             }
           },
           (error: unknown) => {
@@ -191,17 +197,27 @@ export default function App({
       <AppRouter
         checking={checking}
         authenticated={authenticated}
+        accessToken={accessToken}
+        mustChangePassword={mustChangePassword}
+        onPasswordChanged={() => {
+          generation.current++;
+          if (currentSession.current) announceLogout(currentSession.current);
+          currentSession.current = null;
+          setAccessToken(null);
+          setMustChangePassword(false);
+        }}
         unavailable={unavailable}
         inactive={inactive}
         loggingOut={loggingOut}
         onLogout={handleLogout}
         onRetry={reload}
         onHome={() => window.location.assign('/')}
-        onLogin={(token) => {
+        onLogin={(token, required) => {
           generation.current++;
           currentSession.current = sessionId(token);
           setInactive(false);
           setAccessToken(token);
+          setMustChangePassword(required);
         }}
       />
     </BrowserRouter>

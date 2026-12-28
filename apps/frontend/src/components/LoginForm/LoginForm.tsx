@@ -25,7 +25,7 @@ type Credentials = yup.InferType<typeof schema>;
 export function LoginForm({
   onLogin,
 }: {
-  onLogin: (accessToken: string) => void;
+  onLogin: (accessToken: string, mustChangePassword: boolean) => void;
 }) {
   const [message, setMessage] = useState('');
   const [login, { isLoading, reset }] = useLoginMutation();
@@ -48,7 +48,7 @@ export function LoginForm({
     }
     try {
       const tokens = await withSessionLock(() => login(values).unwrap());
-      onLogin(tokens.accessToken);
+      onLogin(tokens.accessToken, tokens.mustChangePassword);
     } catch (error) {
       const isBlocked =
         typeof error === 'object' &&

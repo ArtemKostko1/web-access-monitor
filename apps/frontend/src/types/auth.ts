@@ -4,4 +4,5 @@ export interface LoginCredentials {
 }
 export interface AccessTokenResponse {
   accessToken: string;
+  mustChangePassword: boolean;
 }

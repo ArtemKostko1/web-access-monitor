@@ -643,3 +643,79 @@ it('не завершает новую сессию запоздавшим со�
   fireEvent(window, event());
   expect(screen.getByRole('heading', { name: 'Главная' })).toBeInTheDocument();
 });
+
+it('требует сменить временный пароль и возвращает на вход', async () => {
+  window.history.replaceState({}, '', '/');
+  const fetch = vi.fn(async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/auth/login')
+      return new Response(
+        JSON.stringify({ accessToken: 'temporary', mustChangePassword: true }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    if (path === '/api/auth/change-password') {
+      expect(request.headers.get('authorization')).toBe('Bearer temporary');
+      const body = await request.json();
+      if (body.password === 'Temp1234')
+        return new Response(JSON.stringify({ code: 'PASSWORD_UNCHANGED' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      expect(body).toEqual({ password: 'newPass123' });
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 401 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  showApp(true);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Имя пользователя'), 'employee');
+  await user.type(screen.getByLabelText('Пароль'), 'Temp1234');
+  await user.click(screen.getByRole('button', { name: 'Войти' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Смена временного пароля' }),
+  ).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Новый пароль'), 'short');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('от 8 до 72');
+  await user.clear(screen.getByLabelText('Новый пароль'));
+  await user.type(screen.getByLabelText('Новый пароль'), 'Temp1234');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'должен отличаться',
+  );
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  await user.clear(screen.getByLabelText('Новый пароль'));
+  await user.type(screen.getByLabelText('Новый пароль'), 'newPass123');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Вход' }),
+  ).toBeInTheDocument();
+});
+
+it('показывает страницу ошибки сети при смене временного пароля', async () => {
+  window.history.replaceState({}, '', '/');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/api/auth/refresh')
+        return new Response(
+          JSON.stringify({
+            accessToken: 'temporary',
+            mustChangePassword: true,
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      throw new TypeError('network');
+    }),
+  );
+  showApp(true);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Новый пароль'), 'newPass123');
+  await user.click(screen.getByRole('button', { name: 'Сменить пароль' }));
+  expect(
+    await screen.findByRole('button', { name: 'Повторить' }),
+  ).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/server-error');
+});

@@ -6,23 +6,27 @@ export function Header({
   onToggle,
   onLogout,
   loggingOut,
+  showNavigation,
 }: {
   onToggle: () => void;
   onLogout: () => void;
   loggingOut: boolean;
+  showNavigation: boolean;
 }) {
   return (
     <header className={styles.header}>
       <Group justify="space-between" wrap="nowrap">
         <Group wrap="nowrap">
-          <Button
-            className={styles.menu}
-            variant="subtle"
-            onClick={onToggle}
-            aria-label="Открыть меню"
-          >
-            ☰
-          </Button>
+          {showNavigation && (
+            <Button
+              className={styles.menu}
+              variant="subtle"
+              onClick={onToggle}
+              aria-label="Открыть меню"
+            >
+              ☰
+            </Button>
+          )}
           <Text fw={700}>Web Access Monitor</Text>
         </Group>
         <Button variant="subtle" loading={loggingOut} onClick={onLogout}>

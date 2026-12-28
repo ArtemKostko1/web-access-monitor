@@ -1,10 +1,11 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { compare } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { DatabaseService } from '../prisma/database.service.js';
@@ -47,8 +48,7 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Неверные данные пользователя');
     }
-    if (user.mustChangePassword || user.deletedAt)
-      throw new UnauthorizedException();
+    if (user.deletedAt) throw new UnauthorizedException();
     if (user.blocked) {
       throw new ForbiddenException({
         statusCode: 403,
@@ -57,11 +57,14 @@ export class AuthService {
       });
     }
     const pair = await this.issue(user.id);
-    await this.db.$transaction(async (tx) => {
-      await this.lockActiveUser(tx, user.id);
+    const mustChangePassword = await this.db.$transaction(async (tx) => {
+      const locked = await this.lockActiveUser(tx, user.id);
+      if (locked.passwordHash !== user.passwordHash)
+        throw new UnauthorizedException();
       await tx.refreshSession.create({ data: pair.session });
+      return locked.mustChangePassword;
     });
-    return pair.tokens;
+    return { ...pair.tokens, mustChangePassword };
   }
 
   private async lockActiveUser(tx: Prisma.TransactionClient, userId: number) {
@@ -71,17 +74,14 @@ export class AuthService {
         blocked: boolean;
         mustChangePassword: boolean;
         deletedAt: Date | null;
+        passwordHash: string;
       }[]
     >`
-      SELECT "blocked", "mustChangePassword", "deletedAt" FROM "User" WHERE "id" = ${userId} FOR UPDATE
+      SELECT "blocked", "mustChangePassword", "deletedAt", "passwordHash" FROM "User" WHERE "id" = ${userId} FOR UPDATE
     `;
-    if (
-      !users.length ||
-      users[0].blocked ||
-      users[0].mustChangePassword ||
-      users[0].deletedAt
-    )
+    if (!users.length || users[0].blocked || users[0].deletedAt)
       throw new UnauthorizedException();
+    return users[0];
   }
 
   private async issue(userId: number, id: string = randomUUID()) {
@@ -134,8 +134,8 @@ export class AuthService {
     const identity = await this.verify(token, 'refresh');
     const userId = Number(identity.sub);
     const pair = await this.issue(userId, identity.jti);
-    await this.db.$transaction(async (tx) => {
-      await this.lockActiveUser(tx, userId);
+    const mustChangePassword = await this.db.$transaction(async (tx) => {
+      const user = await this.lockActiveUser(tx, userId);
       const session = await tx.refreshSession.findUnique({
         where: { id: identity.jti },
       });
@@ -155,8 +155,43 @@ export class AuthService {
           ...(active ? { lastActivityAt: new Date() } : {}),
         },
       });
+      return user.mustChangePassword;
     });
-    return pair.tokens;
+    return { ...pair.tokens, mustChangePassword };
+  }
+
+  async changePassword(
+    userId: number,
+    sessionId: string,
+    password: string,
+  ): Promise<void> {
+    const passwordHash = await hash(password, 10);
+    await this.db.$transaction(async (tx) => {
+      const user = await this.lockActiveUser(tx, userId);
+      const session = await tx.refreshSession.findUnique({
+        where: { id: sessionId },
+      });
+      if (
+        !user.mustChangePassword ||
+        !session ||
+        session.userId !== userId ||
+        session.expiresAt <= new Date()
+      )
+        throw new UnauthorizedException();
+      this.checkInactivity(session.lastActivityAt);
+      if (await compare(password, user.passwordHash)) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'PASSWORD_UNCHANGED',
+          message: 'Новый пароль должен отличаться от временного',
+        });
+      }
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash, mustChangePassword: false },
+      });
+      await tx.refreshSession.deleteMany({ where: { userId } });
+    });
   }
 
   private checkInactivity(lastActivityAt: Date) {
@@ -182,12 +217,19 @@ export class AuthService {
   }
 
   /** Returns the current account or rejects access when it is blocked or missing. */
-  async findActiveUser(userId: number, sessionId?: string): Promise<UserDto> {
+  async findActiveUser(
+    userId: number,
+    sessionId?: string,
+  ): Promise<UserDto & { mustChangePassword: boolean; sessionId?: string }> {
     if (sessionId) {
       const session = await this.db.refreshSession.findUnique({
         where: { id: sessionId },
       });
-      if (!session || session.userId !== userId)
+      if (
+        !session ||
+        session.userId !== userId ||
+        session.expiresAt <= new Date()
+      )
         throw new UnauthorizedException();
       this.checkInactivity(session.lastActivityAt);
     }
@@ -195,8 +237,12 @@ export class AuthService {
       where: { id: userId },
       select: activeUser,
     });
-    if (!user || user.blocked || user.mustChangePassword || user.deletedAt)
+    if (!user || user.blocked || user.deletedAt)
       throw new UnauthorizedException();
-    return toUserDto(user);
+    return {
+      ...toUserDto(user),
+      mustChangePassword: user.mustChangePassword,
+      sessionId,
+    };
   }
 }

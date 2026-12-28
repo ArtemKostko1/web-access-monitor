@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length } from 'class-validator';
+import { IsString, Length, Matches } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ example: 'ArtemKV', minLength: 1, maxLength: 64 })
@@ -16,4 +16,19 @@ export class LoginDto {
 export class AccessTokenDto {
   @ApiProperty()
   accessToken!: string;
+
+  @ApiProperty()
+  mustChangePassword!: boolean;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty({
+    writeOnly: true,
+    minLength: 8,
+    maxLength: 72,
+    pattern: '^[A-Za-z0-9]{8,72}$',
+  })
+  @IsString()
+  @Matches(/^[A-Za-z0-9]{8,72}$/)
+  password!: string;
 }

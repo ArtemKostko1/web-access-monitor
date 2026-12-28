@@ -6,6 +6,10 @@
   grid-template-columns: 220px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
+.withoutNavigation {
+  grid-template-areas: 'header' 'main';
+  grid-template-columns: minmax(0, 1fr);
+}
 @media (max-width: 767px) {
   .layout {
     grid-template-areas: 'header' 'main';

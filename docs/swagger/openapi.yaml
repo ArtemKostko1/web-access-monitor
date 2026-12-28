@@ -4,7 +4,8 @@ paths:
     post:
       operationId: AuthController_login
       parameters:
-        - name: x-requested-with
+        - &a1
+          name: x-requested-with
           in: header
           description: "Защита от CSRF; значение: XMLHttpRequest"
           required: true
@@ -65,19 +66,14 @@ paths:
                         type: string
                         example: Forbidden
       summary: Вход по имени пользователя и паролю
-      tags:
+      tags: &a2
         - Авторизация
   /api/auth/refresh:
     post:
       description: Предыдущий refresh token становится недействительным.
       operationId: AuthController_refresh
       parameters:
-        - name: x-requested-with
-          in: header
-          description: "Защита от CSRF; значение: XMLHttpRequest"
-          required: true
-          schema:
-            type: string
+        - *a1
       responses:
         "200":
           description: Обновлённый refresh token устанавливается в HttpOnly cookie.
@@ -96,18 +92,12 @@ paths:
       security:
         - refresh-cookie: []
       summary: Обновить пару токенов
-      tags:
-        - Авторизация
+      tags: *a2
   /api/auth/activity:
     post:
       operationId: AuthController_activity
       parameters:
-        - name: x-requested-with
-          in: header
-          description: "Защита от CSRF; значение: XMLHttpRequest"
-          required: true
-          schema:
-            type: string
+        - *a1
       responses:
         "200":
           description: Обновлённый refresh token устанавливается в HttpOnly cookie.
@@ -123,19 +113,13 @@ paths:
       security:
         - refresh-cookie: []
       summary: Подтвердить активность пользователя
-      tags:
-        - Авторизация
+      tags: *a2
   /api/auth/logout:
     post:
       description: Access token этой сессии перестаёт предоставлять доступ.
       operationId: AuthController_logout
       parameters:
-        - name: x-requested-with
-          in: header
-          description: "Защита от CSRF; значение: XMLHttpRequest"
-          required: true
-          schema:
-            type: string
+        - *a1
       responses:
         "204":
           description: ""
@@ -146,8 +130,32 @@ paths:
       security:
         - refresh-cookie: []
       summary: Отозвать refresh token
-      tags:
-        - Авторизация
+      tags: *a2
+  /api/auth/change-password:
+    post:
+      operationId: AuthController_changePassword
+      parameters:
+        - *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: Некорректный пароль или пароль совпадает с текущим (код
+            PASSWORD_UNCHANGED).
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Заменить временный пароль и завершить все сессии
+      tags: *a2
   /api/users:
     get:
       description: Требуется роль ADMIN.
@@ -162,14 +170,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/UserDto"
-        "401":
+        "401": &a3
           description: ""
-        "403":
+        "403": &a4
           description: ""
-      security:
+      security: &a5
         - access-token: []
       summary: Получить список учётных записей
-      tags:
+      tags: &a6
         - Пользователи
     post:
       description: Требуется роль ADMIN.
@@ -190,17 +198,13 @@ paths:
                 $ref: "#/components/schemas/UserDto"
         "400":
           description: ""
-        "401":
-          description: ""
-        "403":
-          description: ""
+        "401": *a3
+        "403": *a4
         "409":
           description: ""
-      security:
-        - access-token: []
+      security: *a5
       summary: Создать учётную запись
-      tags:
-        - Пользователи
+      tags: *a6
   /api/users/{id}/blocked:
     patch:
       description: Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.
@@ -228,17 +232,13 @@ paths:
                 $ref: "#/components/schemas/UserDto"
         "400":
           description: ""
-        "401":
-          description: ""
-        "403":
-          description: ""
+        "401": *a3
+        "403": *a4
         "404":
           description: ""
-      security:
-        - access-token: []
+      security: *a5
       summary: Заблокировать или возобновить доступ
-      tags:
-        - Пользователи
+      tags: *a6
   /api/departments:
     get:
       description: Требуется роль ADMIN.
@@ -253,14 +253,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DepartmentDto"
-        "401":
+        "401": &a7
           description: ""
-        "403":
+        "403": &a8
           description: ""
-      security:
+      security: &a9
         - access-token: []
       summary: Получить список подразделений
-      tags:
+      tags: &a10
         - Подразделения
     post:
       description: Требуется роль ADMIN.
@@ -281,15 +281,11 @@ paths:
                 $ref: "#/components/schemas/DepartmentDto"
         "400":
           description: ""
-        "401":
-          description: ""
-        "403":
-          description: ""
-      security:
-        - access-token: []
+        "401": *a7
+        "403": *a8
+      security: *a9
       summary: Создать подразделение
-      tags:
-        - Подразделения
+      tags: *a10
   /api/departments/{id}:
     patch:
       description: Требуется роль ADMIN.
@@ -317,17 +313,13 @@ paths:
                 $ref: "#/components/schemas/DepartmentDto"
         "400":
           description: ""
-        "401":
-          description: ""
-        "403":
-          description: ""
+        "401": *a7
+        "403": *a8
         "404":
           description: ""
-      security:
-        - access-token: []
+      security: *a9
       summary: Изменить название подразделения
-      tags:
-        - Подразделения
+      tags: *a10
     delete:
       description: Требуется роль ADMIN.
       operationId: DepartmentsController_delete
@@ -344,19 +336,15 @@ paths:
           description: ""
         "400":
           description: ""
-        "401":
-          description: ""
-        "403":
-          description: ""
+        "401": *a7
+        "403": *a8
         "404":
           description: ""
         "409":
           description: В подразделении есть сотрудники
-      security:
-        - access-token: []
+      security: *a9
       summary: Мягко удалить подразделение без сотрудников
-      tags:
-        - Подразделения
+      tags: *a10
 info:
   title: Web Access Monitor API
   description: Серверный API мониторинга и ограничения доступа
@@ -396,8 +384,22 @@ components:
       properties:
         accessToken:
           type: string
+        mustChangePassword:
+          type: boolean
       required:
         - accessToken
+        - mustChangePassword
+    ChangePasswordDto:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 72
+          pattern: ^[A-Za-z0-9]{8,72}$
+      required:
+        - password
     Role:
       type: string
       enum:
