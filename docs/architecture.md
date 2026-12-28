@@ -21,3 +21,7 @@ Unit tests live alongside the component, utility or backend module under test. B
 Tests that exercise several application parts live in `apps/frontend/test/integration/` or `apps/backend/test/integration/`. The frontend login test renders the page with Redux and RTK Query and mocks the network; the backend authorization test starts the NestJS application and a disposable PostgreSQL container.
 
 Cross-application browser E2E tests belong in the repository-level `e2e/` directory. No browser E2E runner or scenarios are configured yet. See [e2e/README.md](../e2e/README.md).
+
+## Управление сотрудниками
+
+Бизнес-правила, модель данных, границы API и требования к веб-интерфейсу описаны в [спецификации этапа 3](specs/registration.md). Модуль сотрудников отвечает за управление записями и историю переводов. Модуль авторизации проверяет состояние учётной записи и сессий при защищённых запросах.
