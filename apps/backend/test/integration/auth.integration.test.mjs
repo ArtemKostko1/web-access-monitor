@@ -110,8 +110,8 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       }
     }
     const passwordHash = hashSync('password123', 4);
-    const sql = `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt")
-      SELECT 'admin', '${passwordHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ADMIN';`;
+    const sql = `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt")
+      SELECT 'admin', 'admin', '${passwordHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ADMIN';`;
     docker(
       [
         'exec',
@@ -150,6 +150,111 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     } finally {
       if (started) docker(['rm', '-f', container], { stdio: 'pipe' });
     }
+  });
+
+  it('creates an account without accepting or exposing a password', async () => {
+    const token = (await login()).body.accessToken;
+    const result = await request('/users', {
+      method: 'POST',
+      token,
+      body: {
+        fullName: 'Иван Иванов',
+        username: 'new-account',
+        departmentId: 1,
+        role: 'EMPLOYEE',
+      },
+    });
+    assert.equal(result.status, 201);
+    assert.equal(result.body.username, 'new-account');
+    assert.equal(result.body.fullName, 'Иван Иванов');
+    assert.equal(result.body.password, undefined);
+    assert.equal(result.body.passwordHash, undefined);
+  });
+
+  it('validates creation, enforces roles and reserves usernames', async () => {
+    const token = (await login()).body.accessToken;
+    const account = {
+      fullName: 'Тестовый сотрудник',
+      username: 'reserved-account',
+      departmentId: 1,
+      role: 'EMPLOYEE',
+    };
+    const create = (body, auth = token) =>
+      request('/users', { method: 'POST', token: auth, body });
+    for (const invalid of [
+      { ...account, fullName: '  ' },
+      { ...account, fullName: 'Иван\nИванов' },
+      { ...account, fullName: 'Иван\n' },
+      { ...account, fullName: 'Иван\rИванов' },
+      { ...account, fullName: 'Иван\u2028Иванов' },
+      { ...account, username: 'x' },
+      { ...account, departmentId: 999999 },
+      { ...account, role: 'OTHER' },
+      { ...account, password: 'anything' },
+    ])
+      assert.equal((await create(invalid)).status, 400);
+    assert.equal(
+      (await request('/users', { method: 'POST', body: account })).status,
+      401,
+    );
+    const hash = hashSync('password123', 4);
+    for (const role of ['ANALYST', 'EMPLOYEE']) {
+      const username = `role-${role.toLowerCase()}`;
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        {
+          input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT '${username}', '${username}', '${hash}', id, 1, now() FROM "Role" WHERE code = '${role}'`,
+          stdio: 'pipe',
+        },
+      );
+      assert.equal(
+        (await create(account, (await login(username)).body.accessToken))
+          .status,
+        403,
+      );
+    }
+    const responses = await Promise.all([create(account), create(account)]);
+    assert.deepEqual(
+      responses.map((result) => result.status).sort(),
+      [201, 409],
+    );
+    const state = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `SELECT "fullName" || '|' || "blocked" || '|' || "mustChangePassword" || '|' || ("passwordHash" <> 'Temp1234') FROM "User" WHERE username = 'reserved-account'`,
+    ]).trim();
+    assert.equal(state, 'Тестовый сотрудник|false|true|true');
+    assert.equal((await login('reserved-account', 'Temp1234')).status, 401);
+    docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-c',
+      `UPDATE "User" SET "deletedAt" = now() WHERE username = 'reserved-account'`,
+    ]);
+    assert.equal((await create(account)).status, 409);
   });
 
   it('lets an administrator retrieve departments for account creation', async () => {
@@ -198,7 +303,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     const token = (await login()).body.accessToken;
     const account = {
       username: 'department-test',
-      password: 'password123',
+      fullName: 'Сотрудник',
       role: 'EMPLOYEE',
     };
     assert.equal(
@@ -305,7 +410,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.throws(() =>
       sql(
-        `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'existing', 'hash', id, 1, now() FROM "Role" WHERE code = 'ADMIN';`,
+        `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'existing', 'existing', 'hash', id, 1, now() FROM "Role" WHERE code = 'ADMIN';`,
       ),
     );
   });
@@ -400,33 +505,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal((await request('/users', { token: expired })).status, 401);
   });
 
-  it('applies the new password rule only when creating accounts', async () => {
-    const { body: admin } = await login();
-    for (const [index, password] of [
-      'aB123456',
-      'Z'.repeat(72),
-      'short',
-      'a'.repeat(73),
-      'pass word',
-      'пароль123',
-      'password!',
-    ].entries()) {
-      const result = await request('/users', {
-        method: 'POST',
-        token: admin.accessToken,
-        body: {
-          username: `policy${index}`,
-          password,
-          role: 'ANALYST',
-          departmentId: 1,
-        },
-      });
-      assert.equal(result.status, index < 2 ? 201 : 400, password);
-      if (index >= 2)
-        assert.ok(
-          result.body.message.some((message) => message.includes('латин')),
-        );
-    }
+  it('continues to accept legacy passwords at login', async () => {
     const legacyHash = hashSync('старый!1', 4);
     docker(
       [
@@ -442,7 +521,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
         'auth_test',
       ],
       {
-        input: `INSERT INTO "User" ("username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'legacy', '${legacyHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ANALYST';`,
+        input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT 'legacy', 'legacy', '${legacyHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ANALYST';`,
         stdio: 'pipe',
       },
     );
@@ -493,12 +572,19 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       token: admin.accessToken,
       body: {
         username: 'analyst',
-        password: 'password123',
+        fullName: 'Аналитик',
         role: 'ANALYST',
         departmentId: 1,
       },
     });
     assert.equal(created.status, 201);
+    docker(
+      ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'auth_test'],
+      {
+        input: `UPDATE "User" SET "mustChangePassword" = false, "passwordHash" = '${hashSync('password123', 4)}' WHERE username = 'analyst'`,
+        stdio: 'pipe',
+      },
+    );
     const analystLogin = await login('analyst');
     const analyst = analystLogin.body;
     assert.equal(

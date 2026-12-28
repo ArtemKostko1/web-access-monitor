@@ -26,6 +26,7 @@ describe('AuthService', () => {
   it('returns a public account and rejects blocked or missing accounts', async () => {
     let account = {
       id: 1,
+      fullName: 'Test User',
       username: 'test',
       role: { code: 'EMPLOYEE' },
       blocked: false,
@@ -36,6 +37,7 @@ describe('AuthService', () => {
     );
     assert.deepEqual(await service.findActiveUser(1), {
       id: 1,
+      fullName: 'Test User',
       username: 'test',
       role: 'EMPLOYEE',
       blocked: false,
