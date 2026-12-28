@@ -490,6 +490,27 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       ).trim(),
       'existing|legacy-hash|Центр мониторинга и администрации',
     );
+    sql(
+      readFileSync(
+        resolve(
+          'prisma/migrations/20261229010000_add_role_title/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.equal(
+      sql(
+        `SELECT r.title FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.username = 'existing'`,
+      ).trim(),
+      'Администратор',
+    );
+    assert.equal(
+      sql(`SELECT string_agg(title, '|' ORDER BY id) FROM "Role"`).trim(),
+      'Администратор|Аналитик|Сотрудник',
+    );
+    assert.throws(() =>
+      sql(`UPDATE "Role" SET title = NULL WHERE code = 'ADMIN'`),
+    );
     assert.throws(() =>
       sql(
         `UPDATE "User" SET "departmentId" = NULL WHERE username = 'existing';`,
@@ -681,7 +702,7 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     const analyst = analystLogin.body;
     assert.equal(
       (await request('/users', { token: analyst.accessToken })).status,
-      403,
+      200,
     );
     assert.equal(
       (
@@ -747,7 +768,9 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
     const result = await login('ArtemKV', 'admin111');
     assert.equal(result.status, 200);
     const users = await request('/users', { token: result.body.accessToken });
-    const admins = users.body.filter((user) => user.username === 'ArtemKV');
+    const admins = users.body.items.filter(
+      (user) => user.username === 'ArtemKV',
+    );
     assert.equal(admins.length, 1);
     assert.equal(admins[0].role, 'ADMIN');
     assert.ok(Number.isInteger(admins[0].id) && admins[0].id > 1);

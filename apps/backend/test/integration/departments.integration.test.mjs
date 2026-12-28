@@ -254,4 +254,102 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       409,
     );
   });
+  it('filters, sorts and pages active employees and enforces roles', async () => {
+    const passwordHash = hashSync('password123', 4);
+    const sql = `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt", "blocked", "deletedAt")
+      SELECT v.name, v.username, '${passwordHash}', r.id, 1, now(), v.blocked, v.deleted
+      FROM (VALUES ('Иван Зета', 'alpha', 'ANALYST', false, NULL::timestamp), ('Иван Альфа', 'beta', 'ANALYST', false, NULL::timestamp), ('Иван Удалён', 'deleted-user', 'ANALYST', false, now()), ('Работник', 'worker', 'EMPLOYEE', false, NULL::timestamp), ('Иван Блок', 'blocked-user', 'ANALYST', true, NULL::timestamp)) AS v(name, username, role, blocked, deleted)
+      JOIN "Role" r ON r.code::text = v.role`;
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      { input: sql, stdio: 'pipe' },
+    );
+    const token = (await login()).body.accessToken;
+    const unsorted = await request(
+      '/users?fullName=Иван&role=ANALYST&blocked=false',
+      { token },
+    );
+    assert.equal(unsorted.body.items.length, 2);
+    assert.ok(unsorted.body.items[0].id < unsorted.body.items[1].id);
+    const params =
+      'fullName=Иван&departmentId=1&role=ANALYST&blocked=false&sortBy=username&order=desc&pageSize=1';
+    const first = await request(`/users?${params}&page=1`, { token });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.total, 2);
+    assert.equal(first.body.items[0].username, 'beta');
+    assert.equal(first.body.items[0].departmentId, 1);
+    assert.ok(first.body.items[0].department);
+    assert.equal(first.body.items[0].roleTitle, 'Аналитик');
+    assert.equal('passwordHash' in first.body.items[0], false);
+    const second = await request(`/users?${params}&page=2`, { token });
+    assert.equal(second.body.items[0].username, 'alpha');
+    assert.equal(second.body.page, 2);
+    assert.equal(
+      (await request('/users?username=alpha', { token })).body.total,
+      1,
+    );
+    assert.equal(
+      (await request('/users?blocked=invalid', { token })).status,
+      400,
+    );
+    assert.equal(
+      (await request('/users?sortBy=invalid', { token })).status,
+      400,
+    );
+    const adminRole = await request('/auth/me', { token });
+    assert.deepEqual(adminRole.body, { role: 'ADMIN' });
+    assert.equal((await request('/auth/me')).status, 401);
+    const analyst = (await login('alpha')).body.accessToken;
+    const employee = (await login('worker')).body.accessToken;
+    assert.deepEqual((await request('/auth/me', { token: analyst })).body, {
+      role: 'ANALYST',
+    });
+    assert.deepEqual((await request('/auth/me', { token: employee })).body, {
+      role: 'EMPLOYEE',
+    });
+    assert.equal(
+      (await request('/departments', { token: analyst })).status,
+      200,
+    );
+    assert.equal(
+      (await request('/departments', { token: employee })).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/departments', {
+          method: 'POST',
+          token: analyst,
+          body: { name: 'Недопустимо' },
+        })
+      ).status,
+      403,
+    );
+    const roles = await request('/roles', { token: analyst });
+    assert.equal(roles.status, 200);
+    assert.deepEqual(
+      roles.body.map(({ code, title }) => [code, title]),
+      [
+        ['ADMIN', 'Администратор'],
+        ['ANALYST', 'Аналитик'],
+        ['EMPLOYEE', 'Сотрудник'],
+      ],
+    );
+    assert.equal((await request('/roles', { token: employee })).status, 403);
+    assert.equal((await request('/roles')).status, 401);
+    assert.equal((await request('/users', { token: analyst })).status, 200);
+    assert.equal((await request('/users', { token: employee })).status, 403);
+    assert.equal((await request('/users')).status, 401);
+  });
 });

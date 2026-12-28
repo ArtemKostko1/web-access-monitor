@@ -1,8 +1,8 @@
 openapi: 3.0.0
 paths:
-  /api/auth/login:
-    post:
-      operationId: AuthController_login
+  /api/auth/me:
+    get:
+      operationId: AuthController_currentAccount
       parameters:
         - &a1
           name: x-requested-with
@@ -11,6 +11,27 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentAccountDto"
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Получить роль текущей учётной записи
+      tags: &a2
+        - Авторизация
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters:
+        - *a1
       requestBody:
         required: true
         content:
@@ -66,8 +87,7 @@ paths:
                         type: string
                         example: Forbidden
       summary: Вход по имени пользователя и паролю
-      tags: &a2
-        - Авторизация
+      tags: *a2
   /api/auth/refresh:
     post:
       description: Предыдущий refresh token становится недействительным.
@@ -158,18 +178,84 @@ paths:
       tags: *a2
   /api/users:
     get:
-      description: Требуется роль ADMIN.
+      description: Требуется роль ADMIN или ANALYST.
       operationId: UsersController_list
-      parameters: []
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: pageSize
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: integer
+        - name: fullName
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: username
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: departmentId
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            type: number
+        - name: department
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: role
+          required: false
+          in: query
+          schema:
+            $ref: "#/components/schemas/Role"
+        - name: blocked
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: sortBy
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - fullName
+              - username
+              - department
+              - role
+              - createdAt
+        - name: order
+          required: false
+          in: query
+          schema:
+            default: asc
+            type: string
+            enum:
+              - asc
+              - desc
       responses:
         "200":
           description: ""
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/UserDto"
+                $ref: "#/components/schemas/UsersPageDto"
+        "400":
+          description: ""
         "401": &a3
           description: ""
         "403": &a4
@@ -239,9 +325,32 @@ paths:
       security: *a5
       summary: Заблокировать или возобновить доступ
       tags: *a6
+  /api/roles:
+    get:
+      description: Требуется роль ADMIN или ANALYST.
+      operationId: RolesController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDto"
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Получить список ролей
+      tags:
+        - Роли
   /api/departments:
     get:
-      description: Требуется роль ADMIN.
+      description: Требуется роль ADMIN или ANALYST.
       operationId: DepartmentsController_list
       parameters: []
       responses:
@@ -363,6 +472,20 @@ components:
       in: cookie
       name: refreshToken
   schemas:
+    Role:
+      type: string
+      enum:
+        - ADMIN
+        - ANALYST
+        - EMPLOYEE
+    CurrentAccountDto:
+      type: object
+      properties:
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+      required:
+        - role
     LoginDto:
       type: object
       properties:
@@ -400,13 +523,7 @@ components:
           pattern: ^[A-Za-z0-9]{8,72}$
       required:
         - password
-    Role:
-      type: string
-      enum:
-        - ADMIN
-        - ANALYST
-        - EMPLOYEE
-    UserDto:
+    ListedUserDto:
       type: object
       properties:
         id:
@@ -421,12 +538,43 @@ components:
             - $ref: "#/components/schemas/Role"
         blocked:
           type: boolean
+        departmentId:
+          type: integer
+        department:
+          type: string
+        roleTitle:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
       required:
         - id
         - fullName
         - username
         - role
         - blocked
+        - departmentId
+        - department
+        - roleTitle
+        - createdAt
+    UsersPageDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ListedUserDto"
+        total:
+          type: number
+        page:
+          type: number
+        pageSize:
+          type: number
+      required:
+        - items
+        - total
+        - page
+        - pageSize
     CreateUserDto:
       type: object
       properties:
@@ -450,6 +598,27 @@ components:
         - username
         - fullName
         - role
+    UserDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        fullName:
+          type: string
+        username:
+          type: string
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+        blocked:
+          type: boolean
+      required:
+        - id
+        - fullName
+        - username
+        - role
+        - blocked
     SetBlockedDto:
       type: object
       properties:
@@ -457,6 +626,17 @@ components:
           type: boolean
       required:
         - blocked
+    RoleDto:
+      type: object
+      properties:
+        code:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+        title:
+          type: string
+      required:
+        - code
+        - title
     DepartmentDto:
       type: object
       properties:

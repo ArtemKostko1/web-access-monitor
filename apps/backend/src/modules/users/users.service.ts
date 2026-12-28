@@ -8,6 +8,9 @@ import { hash } from 'bcryptjs';
 import { DatabaseService } from '../prisma/database.service.js';
 import type { CreateUserDto, UserDto } from './dto/user.dto.js';
 
+import type { ListUsersQuery, UsersPageDto } from './dto/list-users.dto.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+
 import { publicUser, toUserDto } from './user-public.js';
 
 @Injectable()
@@ -74,12 +77,79 @@ export class UsersService {
     });
   }
 
-  /** Lists accounts without password hashes. */
-  async listUsers(): Promise<UserDto[]> {
-    const users = await this.db.user.findMany({
-      select: publicUser,
-      orderBy: { username: 'asc' },
+  /** Lists available role codes with their display names. */
+  listRoles() {
+    return this.db.role.findMany({
+      select: { code: true, title: true },
+      orderBy: { id: 'asc' },
     });
-    return users.map(toUserDto);
+  }
+
+  /** Lists active employees with server-side filtering and pagination. */
+  async listUsers(query: ListUsersQuery): Promise<UsersPageDto> {
+    const {
+      page,
+      pageSize,
+      fullName,
+      username,
+      departmentId,
+      department,
+      role,
+      blocked,
+      sortBy,
+      order,
+    } = query;
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      ...(fullName
+        ? { fullName: { contains: fullName, mode: 'insensitive' } }
+        : {}),
+      ...(username
+        ? { username: { contains: username, mode: 'insensitive' } }
+        : {}),
+      ...(departmentId !== undefined ? { departmentId } : {}),
+      ...(department
+        ? {
+            department: { name: { contains: department, mode: 'insensitive' } },
+          }
+        : {}),
+      ...(role ? { role: { code: role } } : {}),
+      ...(blocked !== undefined ? { blocked } : {}),
+    };
+    const orderBy: Prisma.UserOrderByWithRelationInput = !sortBy
+      ? { id: 'asc' }
+      : sortBy === 'department'
+        ? { department: { name: order } }
+        : sortBy === 'role'
+          ? { role: { title: order } }
+          : { [sortBy]: order };
+    const [users, total] = await this.db.$transaction([
+      this.db.user.findMany({
+        where,
+        select: {
+          ...publicUser,
+          role: { select: { code: true, title: true } },
+          departmentId: true,
+          department: { select: { name: true } },
+          createdAt: true,
+        },
+        orderBy: [orderBy, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.db.user.count({ where }),
+    ]);
+    return {
+      items: users.map((user) => ({
+        ...toUserDto(user),
+        roleTitle: user.role.title,
+        departmentId: user.departmentId,
+        department: user.department.name,
+        createdAt: user.createdAt,
+      })),
+      total,
+      page,
+      pageSize,
+    };
   }
 }

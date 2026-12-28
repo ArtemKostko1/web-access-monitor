@@ -6,6 +6,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -24,6 +25,7 @@ import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { CreateUserDto, SetBlockedDto, UserDto } from './dto/user.dto.js';
 import { Roles } from '../auth/guards/auth.guard.js';
 import { UserIdPipe } from '../auth/pipes/user-id.pipe.js';
+import { ListUsersQuery, UsersPageDto } from './dto/list-users.dto.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('Пользователи')
@@ -38,11 +40,13 @@ export class UsersController {
   @Get()
   @ApiOperation({
     summary: 'Получить список учётных записей',
-    description: 'Требуется роль ADMIN.',
+    description: 'Требуется роль ADMIN или ANALYST.',
   })
-  @ApiOkResponse({ type: UserDto, isArray: true })
-  list() {
-    return this.users.listUsers();
+  @Roles(Role.ADMIN, Role.ANALYST)
+  @ApiOkResponse({ type: UsersPageDto })
+  @ApiBadRequestResponse()
+  list(@Query() query: ListUsersQuery) {
+    return this.users.listUsers(query);
   }
 
   @Post()

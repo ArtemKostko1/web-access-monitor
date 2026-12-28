@@ -29,7 +29,11 @@ Object.defineProperty(window, 'matchMedia', {
 });
 function LoginHarness() {
   const [token, setToken] = useState<string | null>(null);
-  return token ? <h1>Главная</h1> : <LoginPage onLogin={setToken} />;
+  return token ? (
+    <h1>Нет доступных разделов</h1>
+  ) : (
+    <LoginPage onLogin={setToken} />
+  );
 }
 function showApp(restore = false) {
   const store = configureStore({
@@ -53,6 +57,10 @@ it('восстанавливает сессию после входа и пов�
   let hasRefreshCookie = false;
   const fetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
+    if (url.pathname === '/api/auth/me')
+      return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
     if (request.method !== 'POST' || request.credentials !== 'same-origin') {
       return new Response(null, { status: 401 });
     }
@@ -85,16 +93,19 @@ it('восстанавливает сессию после входа и пов�
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
 
   cleanup();
   showApp(true);
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledTimes(3);
-  const request = fetch.mock.calls[2][0];
+  const sessionCalls = fetch.mock.calls.filter(
+    ([request]) => new URL(request.url).pathname !== '/api/auth/me',
+  );
+  expect(sessionCalls).toHaveLength(3);
+  const request = sessionCalls[2][0];
   expect(request.url).toMatch(/\/api\/auth\/refresh$/);
   expect(request.headers.get('x-requested-with')).toBe('XMLHttpRequest');
   expect(window.localStorage.length).toBe(0);
@@ -158,7 +169,7 @@ it('отправляет очищенные данные и открывает �
   await user.type(screen.getByLabelText('Пароль'), ' secret ');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
   expect(body).toEqual({ username: 'admin', password: 'secret' });
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -248,7 +259,7 @@ it('не допускает повторную отправку во время 
     ),
   );
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
 });
 
@@ -413,13 +424,15 @@ it('сообщает серверу о действиях и не считает
     },
   );
   showApp(true);
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await waitFor(() => expect(tick).toBeDefined());
+  const sessionCalls = () =>
+    fetch.mock.calls.filter(
+      ([request]) => new URL(request.url).pathname !== '/api/auth/me',
+    );
   tick?.();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(new URL(fetch.mock.calls[1][0].url).pathname).toBe(
-    '/api/auth/refresh',
-  );
+  await waitFor(() => expect(sessionCalls()).toHaveLength(2));
+  expect(new URL(sessionCalls()[1][0].url).pathname).toBe('/api/auth/refresh');
   for (const [index, event] of [
     () => fireEvent.click(window),
     () => fireEvent.keyDown(window),
@@ -428,8 +441,8 @@ it('сообщает серверу о действиях и не считает
     await new Promise((resolve) => setTimeout(resolve, 30));
     event();
     tick?.();
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 3));
-    expect(new URL(fetch.mock.calls[index + 2][0].url).pathname).toBe(
+    await waitFor(() => expect(sessionCalls()).toHaveLength(index + 3));
+    expect(new URL(sessionCalls()[index + 2][0].url).pathname).toBe(
       '/api/auth/activity',
     );
   }
@@ -443,6 +456,10 @@ it('не показывает прежнюю причину при недейс�
       if (new URL(request.url).pathname === '/api/auth/login')
         return new Response(JSON.stringify({ accessToken: 'new-token' }), {
           status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (new URL(request.url).pathname === '/api/auth/me')
+        return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
           headers: { 'Content-Type': 'application/json' },
         });
       const code = first ? 'SESSION_INACTIVE' : 'INVALID_SESSION';
@@ -472,7 +489,7 @@ it('не показывает прежнюю причину при недейс�
   await user.type(screen.getByLabelText('Имя пользователя'), 'admin');
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await waitFor(() => expect(tick).toBeDefined());
   tick?.();
   await screen.findByRole('heading', { name: 'Вход' });
@@ -501,6 +518,10 @@ it('согласует одновременное восстановление �
   );
   let calls = 0;
   const fetch = vi.fn(async (request: Request) => {
+    if (new URL(request.url).pathname === '/api/auth/me')
+      return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
     expect(new URL(request.url).pathname).toBe('/api/auth/refresh');
     calls++;
     if (calls === 1) await firstResponse;
@@ -515,9 +536,11 @@ it('согласует одновременное восстановление �
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   expect(fetch).toHaveBeenCalledTimes(1);
   releaseFirst();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(calls).toBe(2));
   await waitFor(() =>
-    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+    expect(
+      screen.getAllByRole('heading', { name: 'Нет доступных разделов' }),
+    ).toHaveLength(2),
   );
 });
 
@@ -552,7 +575,9 @@ it('выход возвращает вкладки общей сессии на 
   showApp(true);
   showApp(true);
   await waitFor(() =>
-    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+    expect(
+      screen.getAllByRole('heading', { name: 'Нет доступных разделов' }),
+    ).toHaveLength(2),
   );
   await userEvent.click(screen.getAllByRole('button', { name: 'Выйти' })[0]);
   await waitFor(() =>
@@ -624,7 +649,7 @@ it('не завершает новую сессию запоздавшим со�
     ),
   );
   showApp(true);
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   const event = () =>
     new StorageEvent('storage', {
       key: 'web-access-monitor:session-event',
@@ -639,9 +664,11 @@ it('не завершает новую сессию запоздавшим со�
   await user.type(await screen.findByLabelText('Имя пользователя'), 'admin');
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   fireEvent(window, event());
-  expect(screen.getByRole('heading', { name: 'Главная' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: 'Нет доступных разделов' }),
+  ).toBeInTheDocument();
 });
 
 it('требует сменить временный пароль и возвращает на вход', async () => {

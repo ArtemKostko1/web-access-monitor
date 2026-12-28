@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RoleCode } from '../../../generated/prisma/enums.js';
 import { IsString, Length, Matches } from 'class-validator';
 
 export class LoginDto {
@@ -31,4 +32,9 @@ export class ChangePasswordDto {
   @IsString()
   @Matches(/^[A-Za-z0-9]{8,72}$/)
   password!: string;
+}
+
+export class CurrentAccountDto {
+  @ApiProperty({ enum: RoleCode, enumName: 'Role' })
+  role!: RoleCode;
 }

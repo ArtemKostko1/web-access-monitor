@@ -1,5 +1,6 @@
 export const paths = {
-  home: '/',
+  root: '/',
+  employees: '/employees',
   login: '/login',
   changePassword: '/change-password',
   serverError: '/server-error',

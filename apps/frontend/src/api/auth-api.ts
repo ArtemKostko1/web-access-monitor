@@ -1,9 +1,16 @@
 import { baseApi } from './base-api';
 
+import type { Role } from './employees-api';
 import type { LoginCredentials, AccessTokenResponse } from '../types/auth';
 
 const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    currentAccount: builder.query<{ role: Role }, string>({
+      query: (accessToken) => ({
+        url: 'auth/me',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+    }),
     login: builder.mutation<AccessTokenResponse, LoginCredentials>({
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),
     }),
@@ -31,6 +38,7 @@ const authApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useCurrentAccountQuery,
   useLoginMutation,
   useChangePasswordMutation,
   useRefreshMutation,

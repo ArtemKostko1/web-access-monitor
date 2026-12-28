@@ -1,12 +1,16 @@
+import { useState } from 'react';
+import { sessionId } from '../utils/session-coordination';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { useCurrentAccountQuery } from '../api/auth-api';
 import { Center, Loader, Stack, Text } from '@mantine/core';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout/AppLayout';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
-import { HomePage } from '../pages/HomePage/HomePage';
 import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
+import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage';
 import { paths } from './paths';
 
 interface AppRouterProps {
@@ -40,6 +44,37 @@ export function AppRouter({
   onHome,
 }: AppRouterProps) {
   const location = useLocation();
+  const account = useCurrentAccountQuery(
+    accessToken && !mustChangePassword ? accessToken : skipToken,
+  );
+  // Keep the current page mounted while a renewed token from the same session is checked.
+  const identity = accessToken ? sessionId(accessToken) || accessToken : null;
+  const [lastAccount, setLastAccount] = useState<{
+    identity: string;
+    role: string;
+  } | null>(null);
+  const role =
+    account.currentData?.role ??
+    (identity && lastAccount?.identity === identity
+      ? lastAccount.role
+      : undefined);
+  if (
+    identity &&
+    account.currentData &&
+    (lastAccount?.identity !== identity ||
+      lastAccount.role !== account.currentData.role)
+  ) {
+    setLastAccount({ identity, role: account.currentData.role });
+  }
+  const showEmployees = role === 'ADMIN' || role === 'ANALYST';
+  const roleStatus =
+    !role && (account.isLoading || account.isFetching) ? (
+      <Center>
+        <Loader aria-label="Проверка роли" />
+      </Center>
+    ) : account.isError ? (
+      <Text role="alert">Не удалось проверить права доступа</Text>
+    ) : null;
   if (checking)
     return (
       <Center mih="100dvh">
@@ -49,7 +84,7 @@ export function AppRouter({
   if (unavailable && location.pathname !== paths.serverError)
     return <Navigate to={paths.serverError} replace />;
   if (!unavailable && location.pathname === paths.serverError)
-    return <Navigate to={authenticated ? paths.home : paths.login} replace />;
+    return <Navigate to={authenticated ? paths.root : paths.login} replace />;
   if (
     !unavailable &&
     authenticated &&
@@ -67,7 +102,7 @@ export function AppRouter({
         path={paths.login}
         element={
           authenticated ? (
-            <Navigate to={paths.home} replace />
+            <Navigate to={paths.root} replace />
           ) : (
             <Stack gap={0}>
               <LoginPage onLogin={onLogin} />
@@ -87,6 +122,7 @@ export function AppRouter({
               onLogout={onLogout}
               loggingOut={loggingOut}
               showNavigation={!mustChangePassword}
+              showEmployees={showEmployees}
             />
           }
         >
@@ -99,11 +135,32 @@ export function AppRouter({
                   onSuccess={onPasswordChanged}
                 />
               ) : (
-                <Navigate to={paths.home} replace />
+                <Navigate to={paths.root} replace />
               )
             }
           />
-          <Route index element={<HomePage />} />
+          <Route
+            index
+            element={
+              roleStatus ??
+              (showEmployees ? (
+                <Navigate to={paths.employees} replace />
+              ) : (
+                <Text component="h1">Нет доступных разделов</Text>
+              ))
+            }
+          />
+          <Route
+            path={paths.employees}
+            element={
+              roleStatus ??
+              (showEmployees && accessToken ? (
+                <EmployeesPage accessToken={accessToken} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
         </Route>
       </Route>
       <Route

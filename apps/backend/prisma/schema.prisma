@@ -16,6 +16,7 @@ enum RoleCode {
 model Role {
   id    Int      @id @default(autoincrement())
   code  RoleCode @unique
+  title String
   users User[]
 }
 

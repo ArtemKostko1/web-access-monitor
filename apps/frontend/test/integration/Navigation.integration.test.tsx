@@ -53,11 +53,15 @@ it('открывает страницу ошибки при потере свя�
         return new Response(JSON.stringify({ accessToken: 'token' }), {
           headers: { 'Content-Type': 'application/json' },
         });
+      if (new URL(request.url).pathname.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
       throw new TypeError('network');
     }),
   );
   const store = showApp();
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await store.dispatch(reportsApi.endpoints.reports.initiate());
   await screen.findByRole('button', { name: 'Повторить' });
   await vi.waitFor(() =>
@@ -74,7 +78,11 @@ it('после входа открывает главную для неизве�
         ? new Response(JSON.stringify({ accessToken: 'token' }), {
             headers: { 'Content-Type': 'application/json' },
           })
-        : new Response(null, { status: 401 }),
+        : new URL(request.url).pathname.endsWith('/auth/me')
+          ? new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+              headers: { 'Content-Type': 'application/json' },
+            })
+          : new Response(null, { status: 401 }),
     ),
   );
   showApp();
@@ -84,7 +92,7 @@ it('после входа открывает главную для неизве�
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
   expect(window.location.pathname).toBe('/');
 });
@@ -94,16 +102,21 @@ it('перенаправляет авторизованного посетите
   let respond!: (response: Response) => void;
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      () =>
-        new Promise<Response>((resolve) => {
-          respond = resolve;
-        }),
+    vi.fn((request: Request) =>
+      new URL(request.url).pathname.endsWith('/auth/me')
+        ? Promise.resolve(
+            new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        : new Promise<Response>((resolve) => {
+            respond = resolve;
+          }),
     ),
   );
   showApp();
   expect(
-    screen.queryByRole('heading', { name: 'Главная' }),
+    screen.queryByRole('heading', { name: 'Нет доступных разделов' }),
   ).not.toBeInTheDocument();
   await vi.waitFor(() => expect(respond).toBeDefined());
   respond(
@@ -111,7 +124,7 @@ it('перенаправляет авторизованного посетите
       headers: { 'Content-Type': 'application/json' },
     }),
   );
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await vi.waitFor(() => expect(window.location.pathname).toBe('/'));
 });
 
@@ -143,11 +156,16 @@ it.each([200, 401])(
     let respond!: (response: Response) => void;
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            respond = resolve;
-          }),
+      vi.fn((request: Request) =>
+        new URL(request.url).pathname.endsWith('/auth/me')
+          ? Promise.resolve(
+              new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+                headers: { 'Content-Type': 'application/json' },
+              }),
+            )
+          : new Promise<Response>((resolve) => {
+              respond = resolve;
+            }),
       ),
     );
     showApp();
@@ -163,7 +181,7 @@ it.each([200, 401])(
         : new Response(null, { status: 401 }),
     );
     await screen.findByRole('heading', {
-      name: status === 200 ? 'Главная' : 'Вход',
+      name: status === 200 ? 'Нет доступных разделов' : 'Вход',
     });
     await vi.waitFor(() =>
       expect(window.location.pathname).toBe(status === 200 ? '/' : '/login'),
@@ -173,24 +191,128 @@ it.each([200, 401])(
 
 it('открывает мобильную навигацию и закрывает её после перехода', async () => {
   vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify({ accessToken: 'token' }), {
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    ),
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      const body = path.endsWith('/auth/refresh')
+        ? { accessToken: 'token' }
+        : path.endsWith('/auth/me')
+          ? { role: 'ADMIN' }
+          : path.endsWith('/departments') || path.endsWith('/roles')
+            ? []
+            : { items: [], total: 0, page: 1, pageSize: 20 };
+      return new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
   );
   showApp();
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Сотрудники' });
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Открыть меню' }));
   const dialog = await screen.findByRole('dialog', { name: 'Навигация' });
-  expect(dialog).toBeInTheDocument();
-  await user.click(within(dialog).getByRole('link', { name: 'Главная' }));
+  await user.click(within(dialog).getByRole('link', { name: 'Сотрудники' }));
   await vi.waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: 'Навигация' }),
     ).not.toBeInTheDocument(),
   );
+});
+
+it.each(['EMPLOYEE', 'ADMIN', 'ANALYST'])(
+  'ограничивает страницу и навигацию сотрудников по роли %s',
+  async (role) => {
+    window.history.replaceState(null, '', '/employees');
+    const fetchMock = vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/refresh'))
+        return new Response(
+          JSON.stringify({ accessToken: 'token', mustChangePassword: false }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      if (path.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ role }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (path.endsWith('/departments') || path.endsWith('/roles'))
+        return new Response('[]', {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (path.endsWith('/users'))
+        return new Response(
+          JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    showApp();
+    if (role === 'EMPLOYEE') {
+      await screen.findByRole('heading', { name: 'Нет доступных разделов' });
+      expect(
+        screen.queryByRole('link', { name: 'Сотрудники' }),
+      ).not.toBeInTheDocument();
+      expect(
+        fetchMock.mock.calls.some(([request]) =>
+          new URL(request.url).pathname.endsWith('/users'),
+        ),
+      ).toBe(false);
+    } else {
+      await screen.findByRole('heading', { name: 'Сотрудники' });
+      expect(
+        screen.getByRole('link', { name: 'Сотрудники' }),
+      ).toBeInTheDocument();
+    }
+  },
+);
+
+it('после входа открывает сотрудников без вкладки Главная', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      const body = path.endsWith('/auth/refresh')
+        ? { accessToken: 'token', mustChangePassword: false }
+        : path.endsWith('/auth/me')
+          ? { role: 'ADMIN' }
+          : path.endsWith('/departments') || path.endsWith('/roles')
+            ? []
+            : { items: [], total: 0, page: 1, pageSize: 20 };
+      return new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  showApp();
+  expect(
+    await screen.findByRole('heading', { name: 'Сотрудники' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: 'Главная' }),
+  ).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe('/employees');
 });

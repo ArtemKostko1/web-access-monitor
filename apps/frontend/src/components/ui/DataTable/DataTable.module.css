@@ -1,0 +1,47 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  gap: 1rem;
+}
+.container h1 {
+  margin: 0;
+}
+.tools {
+  flex: 0 1 auto;
+  max-height: 30%;
+  overflow: auto;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.scroll th,
+.scroll td {
+  padding: 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+  white-space: nowrap;
+}
+.scroll th {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+}
+.scroll th button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.footer {
+  flex: none;
+}

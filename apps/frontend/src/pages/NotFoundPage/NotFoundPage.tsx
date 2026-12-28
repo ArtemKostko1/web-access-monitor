@@ -9,8 +9,8 @@ export function NotFoundPage() {
       <Stack align="center">
         <Title order={1}>Страница не найдена</Title>
         <Text>Проверьте адрес страницы</Text>
-        <Button component={Link} to={paths.home}>
-          Вернуться на главную
+        <Button component={Link} to={paths.root}>
+          К доступным разделам
         </Button>
       </Stack>
     </Center>
