@@ -4,7 +4,6 @@ import { Center, Loader, Stack, Text } from '@mantine/core';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout/AppLayout';
 import { LoginPage } from '../pages/LoginPage/LoginPage';
-import { HomePage } from '../pages/HomePage/HomePage';
 import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
@@ -58,7 +57,7 @@ export function AppRouter({
   if (unavailable && location.pathname !== paths.serverError)
     return <Navigate to={paths.serverError} replace />;
   if (!unavailable && location.pathname === paths.serverError)
-    return <Navigate to={authenticated ? paths.home : paths.login} replace />;
+    return <Navigate to={authenticated ? paths.root : paths.login} replace />;
   if (
     !unavailable &&
     authenticated &&
@@ -76,7 +75,7 @@ export function AppRouter({
         path={paths.login}
         element={
           authenticated ? (
-            <Navigate to={paths.home} replace />
+            <Navigate to={paths.root} replace />
           ) : (
             <Stack gap={0}>
               <LoginPage onLogin={onLogin} />
@@ -109,11 +108,26 @@ export function AppRouter({
                   onSuccess={onPasswordChanged}
                 />
               ) : (
-                <Navigate to={paths.home} replace />
+                <Navigate to={paths.root} replace />
               )
             }
           />
-          <Route index element={<HomePage />} />
+          <Route
+            index
+            element={
+              account.isLoading || account.isFetching ? (
+                <Center>
+                  <Loader aria-label="Проверка роли" />
+                </Center>
+              ) : account.isError ? (
+                <Text role="alert">Не удалось проверить права доступа</Text>
+              ) : showEmployees ? (
+                <Navigate to={paths.employees} replace />
+              ) : (
+                <Text component="h1">Нет доступных разделов</Text>
+              )
+            }
+          />
           <Route
             path={paths.employees}
             element={
@@ -126,7 +140,7 @@ export function AppRouter({
               ) : showEmployees && accessToken ? (
                 <EmployeesPage accessToken={accessToken} />
               ) : (
-                <Navigate to={paths.home} replace />
+                <Navigate to={paths.root} replace />
               )
             }
           />

@@ -258,7 +258,7 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     const passwordHash = hashSync('password123', 4);
     const sql = `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt", "blocked", "deletedAt")
       SELECT v.name, v.username, '${passwordHash}', r.id, 1, now(), v.blocked, v.deleted
-      FROM (VALUES ('Иван Альфа', 'alpha', 'ANALYST', false, NULL::timestamp), ('Иван Бета', 'beta', 'ANALYST', false, NULL::timestamp), ('Иван Удалён', 'deleted-user', 'ANALYST', false, now()), ('Работник', 'worker', 'EMPLOYEE', false, NULL::timestamp), ('Иван Блок', 'blocked-user', 'ANALYST', true, NULL::timestamp)) AS v(name, username, role, blocked, deleted)
+      FROM (VALUES ('Иван Зета', 'alpha', 'ANALYST', false, NULL::timestamp), ('Иван Альфа', 'beta', 'ANALYST', false, NULL::timestamp), ('Иван Удалён', 'deleted-user', 'ANALYST', false, now()), ('Работник', 'worker', 'EMPLOYEE', false, NULL::timestamp), ('Иван Блок', 'blocked-user', 'ANALYST', true, NULL::timestamp)) AS v(name, username, role, blocked, deleted)
       JOIN "Role" r ON r.code::text = v.role`;
     docker(
       [
@@ -276,6 +276,12 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       { input: sql, stdio: 'pipe' },
     );
     const token = (await login()).body.accessToken;
+    const unsorted = await request(
+      '/users?fullName=Иван&role=ANALYST&blocked=false',
+      { token },
+    );
+    assert.equal(unsorted.body.items.length, 2);
+    assert.ok(unsorted.body.items[0].id < unsorted.body.items[1].id);
     const params =
       'fullName=Иван&departmentId=1&role=ANALYST&blocked=false&sortBy=username&order=desc&pageSize=1';
     const first = await request(`/users?${params}&page=1`, { token });
@@ -311,6 +317,24 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     assert.deepEqual((await request('/auth/me', { token: employee })).body, {
       role: 'EMPLOYEE',
     });
+    assert.equal(
+      (await request('/departments', { token: analyst })).status,
+      200,
+    );
+    assert.equal(
+      (await request('/departments', { token: employee })).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/departments', {
+          method: 'POST',
+          token: analyst,
+          body: { name: 'Недопустимо' },
+        })
+      ).status,
+      403,
+    );
     assert.equal((await request('/users', { token: analyst })).status, 200);
     assert.equal((await request('/users', { token: employee })).status, 403);
     assert.equal((await request('/users')).status, 401);

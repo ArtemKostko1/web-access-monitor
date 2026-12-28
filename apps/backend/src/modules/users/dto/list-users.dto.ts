@@ -58,12 +58,10 @@ export class ListUsersQuery {
   blocked?: boolean;
   @ApiPropertyOptional({
     enum: ['fullName', 'username', 'department', 'role', 'createdAt'],
-    default: 'fullName',
   })
   @IsOptional()
   @IsIn(['fullName', 'username', 'department', 'role', 'createdAt'])
-  sortBy: 'fullName' | 'username' | 'department' | 'role' | 'createdAt' =
-    'fullName';
+  sortBy?: 'fullName' | 'username' | 'department' | 'role' | 'createdAt';
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'asc' })
   @IsOptional()
   @IsIn(['asc', 'desc'])

@@ -29,7 +29,11 @@ Object.defineProperty(window, 'matchMedia', {
 });
 function LoginHarness() {
   const [token, setToken] = useState<string | null>(null);
-  return token ? <h1>Главная</h1> : <LoginPage onLogin={setToken} />;
+  return token ? (
+    <h1>Нет доступных разделов</h1>
+  ) : (
+    <LoginPage onLogin={setToken} />
+  );
 }
 function showApp(restore = false) {
   const store = configureStore({
@@ -54,7 +58,7 @@ it('восстанавливает сессию после входа и пов�
   const fetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     if (url.pathname === '/api/auth/me')
-      return new Response(JSON.stringify({ role: 'ADMIN' }), {
+      return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
         headers: { 'Content-Type': 'application/json' },
       });
     if (request.method !== 'POST' || request.credentials !== 'same-origin') {
@@ -89,13 +93,13 @@ it('восстанавливает сессию после входа и пов�
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
 
   cleanup();
   showApp(true);
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
   const sessionCalls = fetch.mock.calls.filter(
     ([request]) => new URL(request.url).pathname !== '/api/auth/me',
@@ -165,7 +169,7 @@ it('отправляет очищенные данные и открывает �
   await user.type(screen.getByLabelText('Пароль'), ' secret ');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
   expect(body).toEqual({ username: 'admin', password: 'secret' });
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -255,7 +259,7 @@ it('не допускает повторную отправку во время 
     ),
   );
   expect(
-    await screen.findByRole('heading', { name: 'Главная' }),
+    await screen.findByRole('heading', { name: 'Нет доступных разделов' }),
   ).toBeInTheDocument();
 });
 
@@ -420,7 +424,7 @@ it('сообщает серверу о действиях и не считает
     },
   );
   showApp(true);
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await waitFor(() => expect(tick).toBeDefined());
   const sessionCalls = () =>
     fetch.mock.calls.filter(
@@ -454,6 +458,10 @@ it('не показывает прежнюю причину при недейс�
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
+      if (new URL(request.url).pathname === '/api/auth/me')
+        return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
       const code = first ? 'SESSION_INACTIVE' : 'INVALID_SESSION';
       first = false;
       return new Response(JSON.stringify({ code }), {
@@ -481,7 +489,7 @@ it('не показывает прежнюю причину при недейс�
   await user.type(screen.getByLabelText('Имя пользователя'), 'admin');
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   await waitFor(() => expect(tick).toBeDefined());
   tick?.();
   await screen.findByRole('heading', { name: 'Вход' });
@@ -511,7 +519,7 @@ it('согласует одновременное восстановление �
   let calls = 0;
   const fetch = vi.fn(async (request: Request) => {
     if (new URL(request.url).pathname === '/api/auth/me')
-      return new Response(JSON.stringify({ role: 'ADMIN' }), {
+      return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
         headers: { 'Content-Type': 'application/json' },
       });
     expect(new URL(request.url).pathname).toBe('/api/auth/refresh');
@@ -530,7 +538,9 @@ it('согласует одновременное восстановление �
   releaseFirst();
   await waitFor(() => expect(calls).toBe(2));
   await waitFor(() =>
-    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+    expect(
+      screen.getAllByRole('heading', { name: 'Нет доступных разделов' }),
+    ).toHaveLength(2),
   );
 });
 
@@ -565,7 +575,9 @@ it('выход возвращает вкладки общей сессии на 
   showApp(true);
   showApp(true);
   await waitFor(() =>
-    expect(screen.getAllByRole('heading', { name: 'Главная' })).toHaveLength(2),
+    expect(
+      screen.getAllByRole('heading', { name: 'Нет доступных разделов' }),
+    ).toHaveLength(2),
   );
   await userEvent.click(screen.getAllByRole('button', { name: 'Выйти' })[0]);
   await waitFor(() =>
@@ -637,7 +649,7 @@ it('не завершает новую сессию запоздавшим со�
     ),
   );
   showApp(true);
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   const event = () =>
     new StorageEvent('storage', {
       key: 'web-access-monitor:session-event',
@@ -652,9 +664,11 @@ it('не завершает новую сессию запоздавшим со�
   await user.type(await screen.findByLabelText('Имя пользователя'), 'admin');
   await user.type(screen.getByLabelText('Пароль'), 'secret');
   await user.click(screen.getByRole('button', { name: 'Войти' }));
-  await screen.findByRole('heading', { name: 'Главная' });
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   fireEvent(window, event());
-  expect(screen.getByRole('heading', { name: 'Главная' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: 'Нет доступных разделов' }),
+  ).toBeInTheDocument();
 });
 
 it('требует сменить временный пароль и возвращает на вход', async () => {

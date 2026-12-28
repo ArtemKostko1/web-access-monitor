@@ -108,8 +108,9 @@ export class UsersService {
       ...(role ? { role: { code: role } } : {}),
       ...(blocked !== undefined ? { blocked } : {}),
     };
-    const orderBy: Prisma.UserOrderByWithRelationInput =
-      sortBy === 'department'
+    const orderBy: Prisma.UserOrderByWithRelationInput = !sortBy
+      ? { id: 'asc' }
+      : sortBy === 'department'
         ? { department: { name: order } }
         : sortBy === 'role'
           ? { role: { code: order } }

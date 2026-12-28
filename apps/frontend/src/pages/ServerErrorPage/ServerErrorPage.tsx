@@ -15,7 +15,7 @@ export function ServerErrorPage({
         <Group>
           <Button onClick={onRetry}>Повторить</Button>
           <Button variant="default" onClick={onHome}>
-            Вернуться на главную
+            К доступным разделам
           </Button>
         </Group>
       </Stack>

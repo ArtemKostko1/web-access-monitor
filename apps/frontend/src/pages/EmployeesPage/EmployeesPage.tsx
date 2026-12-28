@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Group, Select, Text, TextInput } from '@mantine/core';
+import { useDepartmentsQuery } from '../../api/departments-api';
+import { ActionIcon, Group, Select, Text, TextInput } from '@mantine/core';
 import {
   useEmployeesQuery,
   type Employee,
@@ -17,20 +18,22 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: 20,
-    sortBy: 'fullName',
-    order: 'asc',
   });
   const { data, isLoading, isError } = useEmployeesQuery({
     params: query,
     accessToken,
   });
+  const departments = useDepartmentsQuery(accessToken);
   const change = (patch: Partial<EmployeeQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   const sort = (field: SortBy) =>
-    change({
-      sortBy: field,
-      order: query.sortBy === field && query.order === 'asc' ? 'desc' : 'asc',
-    });
+    change(
+      query.sortBy !== field
+        ? { sortBy: field, order: 'asc' }
+        : query.order === 'asc'
+          ? { sortBy: field, order: 'desc' }
+          : { sortBy: undefined, order: undefined },
+    );
   const column = (
     key: SortBy,
     title: string,
@@ -67,7 +70,7 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
         recordKey={(x) => x.id}
         tools={
           <>
-            <Group align="end">
+            <Group align="end" className={styles.filters}>
               <TextInput
                 label="ФИО"
                 value={query.fullName ?? ''}
@@ -82,11 +85,27 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
                   change({ username: e.currentTarget.value || undefined })
                 }
               />
-              <TextInput
+              <Select
                 label="Подразделение"
-                value={query.department ?? ''}
-                onChange={(e) =>
-                  change({ department: e.currentTarget.value || undefined })
+                clearable
+                searchable
+                disabled={departments.isLoading || departments.isError}
+                data={(departments.data ?? []).map(({ id, name }) => ({
+                  value: String(id),
+                  label: name,
+                }))}
+                value={
+                  query.departmentId === undefined
+                    ? null
+                    : String(query.departmentId)
+                }
+                onChange={(v) =>
+                  change({ departmentId: v === null ? undefined : Number(v) })
+                }
+                error={
+                  departments.isError
+                    ? 'Не удалось загрузить подразделения'
+                    : undefined
                 }
               />
               <Select
@@ -120,22 +139,46 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
           </>
         }
         footer={
-          <Group>
-            <Button
+          <Group justify="flex-end">
+            <ActionIcon
+              aria-label="Назад"
+              variant="default"
               disabled={query.page <= 1}
               onClick={() => setQuery((q) => ({ ...q, page: q.page - 1 }))}
             >
-              Назад
-            </Button>
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </ActionIcon>
             <Text>
               Страница {query.page} из {pages}. Всего: {data?.total ?? 0}
             </Text>
-            <Button
+            <ActionIcon
+              aria-label="Вперёд"
+              variant="default"
               disabled={query.page >= pages}
               onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}
             >
-              Вперёд
-            </Button>
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </ActionIcon>
           </Group>
         }
       />

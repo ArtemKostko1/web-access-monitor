@@ -39,9 +39,10 @@ export class DepartmentsController {
   constructor(private readonly departments: DepartmentsService) {}
 
   @Get()
+  @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOperation({
     summary: 'Получить список подразделений',
-    description: 'Требуется роль ADMIN.',
+    description: 'Требуется роль ADMIN или ANALYST.',
   })
   @ApiOkResponse({ type: DepartmentDto, isArray: true })
   list() {

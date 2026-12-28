@@ -231,7 +231,6 @@ paths:
           required: false
           in: query
           schema:
-            default: fullName
             type: string
             enum:
               - fullName
@@ -328,7 +327,7 @@ paths:
       tags: *a6
   /api/departments:
     get:
-      description: Требуется роль ADMIN.
+      description: Требуется роль ADMIN или ANALYST.
       operationId: DepartmentsController_list
       parameters: []
       responses:

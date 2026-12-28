@@ -17,11 +17,11 @@ export interface EmployeeQuery {
   pageSize: number;
   fullName?: string;
   username?: string;
-  department?: string;
+  departmentId?: number;
   role?: Role;
   blocked?: boolean;
-  sortBy: SortBy;
-  order: 'asc' | 'desc';
+  sortBy?: SortBy;
+  order?: 'asc' | 'desc';
 }
 export interface EmployeesPageResult {
   items: Employee[];
