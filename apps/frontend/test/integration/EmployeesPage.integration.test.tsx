@@ -27,23 +27,30 @@ it('показывает сотрудников из API', async () => {
           JSON.stringify(
             new URL(request.url).pathname.endsWith('/departments')
               ? []
-              : {
-                  items: [
-                    {
-                      id: 1,
-                      fullName: 'Иван Иванов',
-                      username: 'ivan',
-                      department: 'Отдел',
-                      departmentId: 1,
-                      role: 'ANALYST',
-                      blocked: false,
-                      createdAt: '2026-01-01T00:00:00Z',
-                    },
-                  ],
-                  total: 1,
-                  page: 1,
-                  pageSize: 20,
-                },
+              : new URL(request.url).pathname.endsWith('/roles')
+                ? [
+                    { code: 'ADMIN', title: 'Администратор' },
+                    { code: 'ANALYST', title: 'Аналитик' },
+                    { code: 'EMPLOYEE', title: 'Сотрудник' },
+                  ]
+                : {
+                    items: [
+                      {
+                        id: 1,
+                        fullName: 'Иван Иванов',
+                        username: 'ivan',
+                        department: 'Отдел',
+                        departmentId: 1,
+                        role: 'ANALYST',
+                        roleTitle: 'Аналитик',
+                        blocked: false,
+                        createdAt: '2026-01-01T00:00:00Z',
+                      },
+                    ],
+                    total: 1,
+                    page: 1,
+                    pageSize: 20,
+                  },
           ),
           { headers: { 'Content-Type': 'application/json' } },
         ),
@@ -63,6 +70,24 @@ it('показывает сотрудников из API', async () => {
   );
   expect(await screen.findByText('Иван Иванов')).toBeInTheDocument();
   expect(screen.getByText('Отдел')).toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: 'Аналитик' })).toBeInTheDocument();
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const roleFilter = screen.getByRole('combobox', { name: 'Роль' });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  roleFilter.focus();
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await vi.waitFor(() => expect(roleFilter).toHaveValue('Администратор'));
+  await vi.waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([request]) =>
+            new URL((request as Request).url).searchParams.get('role') ===
+            'ADMIN',
+        ),
+    ).toBe(true),
+  );
 });
 
 it('передаёт пагинацию, сортировку и фильтры и сбрасывает страницу', async () => {
@@ -71,7 +96,10 @@ it('передаёт пагинацию, сортировку и фильтры 
     'fetch',
     vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (url.pathname.endsWith('/departments'))
+      if (
+        url.pathname.endsWith('/departments') ||
+        url.pathname.endsWith('/roles')
+      )
         return new Response('[]', {
           headers: { 'Content-Type': 'application/json' },
         });
@@ -145,12 +173,14 @@ it('выбирает подразделение из списка и фильт�
     vi.fn(async (request: Request) => {
       const url = new URL(request.url);
       requests.push(url);
-      const body = url.pathname.endsWith('/departments')
-        ? [
-            { id: 7, name: 'Разработка' },
-            { id: 9, name: 'Поддержка' },
-          ]
-        : { items: [], total: 0, page: 1, pageSize: 20 };
+      const body = url.pathname.endsWith('/roles')
+        ? []
+        : url.pathname.endsWith('/departments')
+          ? [
+              { id: 7, name: 'Разработка' },
+              { id: 9, name: 'Поддержка' },
+            ]
+          : { items: [], total: 0, page: 1, pageSize: 20 };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -182,4 +212,85 @@ it('выбирает подразделение из списка и фильт�
         ?.searchParams.get('departmentId'),
     ).toBe('7'),
   );
+});
+
+it('сохраняет страницу и фильтры при обновлении токена той же сессии', async () => {
+  const { AppRouter } = await import('../../src/routes/AppRouter');
+  const { MemoryRouter } = await import('react-router-dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const token = (suffix: string) =>
+    `x.${btoa(JSON.stringify({ sid: 'same-session' }))}.${suffix}`;
+  let releaseRole!: (response: Response) => void;
+  let roles = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/auth/me')) {
+        if (++roles > 1)
+          return new Promise<Response>((resolve) => {
+            releaseRole = resolve;
+          });
+        return new Response(JSON.stringify({ role: 'ADMIN' }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const body =
+        path.endsWith('/departments') || path.endsWith('/roles')
+          ? []
+          : { items: [], total: 0, page: 1, pageSize: 20 };
+      return new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (g) => g().concat(baseApi.middleware),
+  });
+  const props = {
+    checking: false,
+    authenticated: true,
+    mustChangePassword: false,
+    unavailable: false,
+    inactive: false,
+    loggingOut: false,
+    onPasswordChanged: vi.fn(),
+    onLogin: vi.fn(),
+    onLogout: vi.fn(),
+    onRetry: vi.fn(),
+    onHome: vi.fn(),
+  };
+  const view = (accessToken: string) => (
+    <Provider store={store}>
+      <MantineProvider>
+        <MemoryRouter initialEntries={['/employees']}>
+          <AppRouter {...props} accessToken={accessToken} />
+        </MemoryRouter>
+      </MantineProvider>
+    </Provider>
+  );
+  const { rerender } = render(view(token('one')));
+  const name = await screen.findByLabelText('ФИО');
+  await userEvent.type(name, 'Иван');
+  rerender(view(token('two')));
+  await vi.waitFor(() => expect(releaseRole).toBeDefined());
+  expect(screen.getByLabelText('ФИО')).toBe(name);
+  expect(name).toHaveValue('Иван');
+  releaseRole(
+    new Response(JSON.stringify({ role: 'ADMIN' }), {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+  const otherSession = `x.${btoa(JSON.stringify({ sid: 'another-session' }))}.three`;
+  rerender(view(otherSession));
+  await vi.waitFor(() => expect(roles).toBe(3));
+  expect(screen.queryByLabelText('ФИО')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Проверка роли')).toBeInTheDocument();
+  releaseRole(
+    new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
 });

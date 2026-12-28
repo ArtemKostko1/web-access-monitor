@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { sessionId } from '../utils/session-coordination';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { useCurrentAccountQuery } from '../api/auth-api';
 import { Center, Loader, Stack, Text } from '@mantine/core';
@@ -45,11 +47,28 @@ export function AppRouter({
   const account = useCurrentAccountQuery(
     accessToken && !mustChangePassword ? accessToken : skipToken,
   );
-  const showEmployees =
-    account.currentData?.role === 'ADMIN' ||
-    account.currentData?.role === 'ANALYST';
+  // Keep the current page mounted while a renewed token from the same session is checked.
+  const identity = accessToken ? sessionId(accessToken) || accessToken : null;
+  const [lastAccount, setLastAccount] = useState<{
+    identity: string;
+    role: string;
+  } | null>(null);
+  const role =
+    account.currentData?.role ??
+    (identity && lastAccount?.identity === identity
+      ? lastAccount.role
+      : undefined);
+  if (
+    identity &&
+    account.currentData &&
+    (lastAccount?.identity !== identity ||
+      lastAccount.role !== account.currentData.role)
+  ) {
+    setLastAccount({ identity, role: account.currentData.role });
+  }
+  const showEmployees = role === 'ADMIN' || role === 'ANALYST';
   const roleStatus =
-    account.isLoading || account.isFetching ? (
+    !role && (account.isLoading || account.isFetching) ? (
       <Center>
         <Loader aria-label="Проверка роли" />
       </Center>

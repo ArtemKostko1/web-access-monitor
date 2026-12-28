@@ -290,6 +290,7 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(first.body.items[0].username, 'beta');
     assert.equal(first.body.items[0].departmentId, 1);
     assert.ok(first.body.items[0].department);
+    assert.equal(first.body.items[0].roleTitle, 'Аналитик');
     assert.equal('passwordHash' in first.body.items[0], false);
     const second = await request(`/users?${params}&page=2`, { token });
     assert.equal(second.body.items[0].username, 'alpha');
@@ -335,6 +336,18 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       ).status,
       403,
     );
+    const roles = await request('/roles', { token: analyst });
+    assert.equal(roles.status, 200);
+    assert.deepEqual(
+      roles.body.map(({ code, title }) => [code, title]),
+      [
+        ['ADMIN', 'Администратор'],
+        ['ANALYST', 'Аналитик'],
+        ['EMPLOYEE', 'Сотрудник'],
+      ],
+    );
+    assert.equal((await request('/roles', { token: employee })).status, 403);
+    assert.equal((await request('/roles')).status, 401);
     assert.equal((await request('/users', { token: analyst })).status, 200);
     assert.equal((await request('/users', { token: employee })).status, 403);
     assert.equal((await request('/users')).status, 401);

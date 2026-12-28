@@ -9,6 +9,7 @@ export interface Employee {
   departmentId: number;
   department: string;
   role: Role;
+  roleTitle: string;
   blocked: boolean;
   createdAt: string;
 }

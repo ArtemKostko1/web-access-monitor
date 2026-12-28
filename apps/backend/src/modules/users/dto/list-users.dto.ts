@@ -70,6 +70,7 @@ export class ListUsersQuery {
 export class ListedUserDto extends UserDto {
   @ApiProperty({ type: 'integer' }) departmentId!: number;
   @ApiProperty() department!: string;
+  @ApiProperty() roleTitle!: string;
   @ApiProperty({ format: 'date-time' }) createdAt!: Date;
 }
 export class UsersPageDto {

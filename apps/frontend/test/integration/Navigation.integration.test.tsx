@@ -206,7 +206,7 @@ it('открывает мобильную навигацию и закрывае
         ? { accessToken: 'token' }
         : path.endsWith('/auth/me')
           ? { role: 'ADMIN' }
-          : path.endsWith('/departments')
+          : path.endsWith('/departments') || path.endsWith('/roles')
             ? []
             : { items: [], total: 0, page: 1, pageSize: 20 };
       return new Response(JSON.stringify(body), {
@@ -240,6 +240,10 @@ it.each(['EMPLOYEE', 'ADMIN', 'ANALYST'])(
         );
       if (path.endsWith('/auth/me'))
         return new Response(JSON.stringify({ role }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (path.endsWith('/departments') || path.endsWith('/roles'))
+        return new Response('[]', {
           headers: { 'Content-Type': 'application/json' },
         });
       if (path.endsWith('/users'))
@@ -295,7 +299,7 @@ it('после входа открывает сотрудников без вк�
         ? { accessToken: 'token', mustChangePassword: false }
         : path.endsWith('/auth/me')
           ? { role: 'ADMIN' }
-          : path.endsWith('/departments')
+          : path.endsWith('/departments') || path.endsWith('/roles')
             ? []
             : { items: [], total: 0, page: 1, pageSize: 20 };
       return new Response(JSON.stringify(body), {

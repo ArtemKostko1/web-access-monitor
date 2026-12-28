@@ -490,6 +490,27 @@ describe('authorization with PostgreSQL', { timeout: 120000 }, () => {
       ).trim(),
       'existing|legacy-hash|Центр мониторинга и администрации',
     );
+    sql(
+      readFileSync(
+        resolve(
+          'prisma/migrations/20261229010000_add_role_title/migration.sql',
+        ),
+        'utf8',
+      ),
+    );
+    assert.equal(
+      sql(
+        `SELECT r.title FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.username = 'existing'`,
+      ).trim(),
+      'Администратор',
+    );
+    assert.equal(
+      sql(`SELECT string_agg(title, '|' ORDER BY id) FROM "Role"`).trim(),
+      'Администратор|Аналитик|Сотрудник',
+    );
+    assert.throws(() =>
+      sql(`UPDATE "Role" SET title = NULL WHERE code = 'ADMIN'`),
+    );
     assert.throws(() =>
       sql(
         `UPDATE "User" SET "departmentId" = NULL WHERE username = 'existing';`,

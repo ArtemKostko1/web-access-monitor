@@ -77,6 +77,14 @@ export class UsersService {
     });
   }
 
+  /** Lists available role codes with their display names. */
+  listRoles() {
+    return this.db.role.findMany({
+      select: { code: true, title: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
   /** Lists active employees with server-side filtering and pagination. */
   async listUsers(query: ListUsersQuery): Promise<UsersPageDto> {
     const {
@@ -113,13 +121,14 @@ export class UsersService {
       : sortBy === 'department'
         ? { department: { name: order } }
         : sortBy === 'role'
-          ? { role: { code: order } }
+          ? { role: { title: order } }
           : { [sortBy]: order };
     const [users, total] = await this.db.$transaction([
       this.db.user.findMany({
         where,
         select: {
           ...publicUser,
+          role: { select: { code: true, title: true } },
           departmentId: true,
           department: { select: { name: true } },
           createdAt: true,
@@ -133,6 +142,7 @@ export class UsersService {
     return {
       items: users.map((user) => ({
         ...toUserDto(user),
+        roleTitle: user.role.title,
         departmentId: user.departmentId,
         department: user.department.name,
         createdAt: user.createdAt,

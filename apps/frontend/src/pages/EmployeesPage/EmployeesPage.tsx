@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { ActionIcon, Group, Select, Text, TextInput } from '@mantine/core';
 import {
@@ -24,6 +25,7 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
     accessToken,
   });
   const departments = useDepartmentsQuery(accessToken);
+  const roles = useRolesQuery(accessToken);
   const change = (patch: Partial<EmployeeQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   const sort = (field: SortBy) =>
@@ -50,7 +52,7 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
     column('fullName', 'ФИО', (x) => x.fullName),
     column('username', 'Логин', (x) => x.username),
     column('department', 'Подразделение', (x) => x.department),
-    column('role', 'Роль', (x) => x.role),
+    column('role', 'Роль', (x) => x.roleTitle),
     {
       key: 'blocked',
       title: 'Состояние',
@@ -111,7 +113,12 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
               <Select
                 label="Роль"
                 clearable
-                data={['ADMIN', 'ANALYST', 'EMPLOYEE']}
+                data={(roles.data ?? []).map(({ code, title }) => ({
+                  value: code,
+                  label: title,
+                }))}
+                disabled={roles.isLoading || roles.isError}
+                error={roles.isError ? 'Не удалось загрузить роли' : undefined}
                 value={query.role ?? null}
                 onChange={(v) =>
                   change({ role: (v as Role | null) ?? undefined })

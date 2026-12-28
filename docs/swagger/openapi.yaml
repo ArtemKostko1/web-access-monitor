@@ -325,6 +325,29 @@ paths:
       security: *a5
       summary: Заблокировать или возобновить доступ
       tags: *a6
+  /api/roles:
+    get:
+      description: Требуется роль ADMIN или ANALYST.
+      operationId: RolesController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDto"
+        "401":
+          description: ""
+        "403":
+          description: ""
+      security:
+        - access-token: []
+      summary: Получить список ролей
+      tags:
+        - Роли
   /api/departments:
     get:
       description: Требуется роль ADMIN или ANALYST.
@@ -519,6 +542,8 @@ components:
           type: integer
         department:
           type: string
+        roleTitle:
+          type: string
         createdAt:
           format: date-time
           type: string
@@ -530,6 +555,7 @@ components:
         - blocked
         - departmentId
         - department
+        - roleTitle
         - createdAt
     UsersPageDto:
       type: object
@@ -600,6 +626,17 @@ components:
           type: boolean
       required:
         - blocked
+    RoleDto:
+      type: object
+      properties:
+        code:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+        title:
+          type: string
+      required:
+        - code
+        - title
     DepartmentDto:
       type: object
       properties:
