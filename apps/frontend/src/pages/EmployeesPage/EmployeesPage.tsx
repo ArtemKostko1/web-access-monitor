@@ -38,6 +38,7 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
   ): TableColumn<Employee> => ({
     key,
     title,
+    type: key === 'createdAt' ? 'date' : 'text',
     render,
     onSort: () => sort(key),
     sortDirection: query.sortBy === key ? query.order : undefined,

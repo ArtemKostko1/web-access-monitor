@@ -4,6 +4,8 @@ import styles from './DataTable.module.css';
 export interface TableColumn<T> {
   key: string;
   title: string;
+  description?: string;
+  type?: 'text' | 'date' | 'custom';
   render: (record: T) => ReactNode;
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
@@ -28,7 +30,7 @@ export function DataTable<T>({
   return (
     <section className={styles.container} aria-label={title}>
       <h1>{title}</h1>
-      {tools}
+      {tools && <div className={styles.tools}>{tools}</div>}
       <div className={styles.scroll}>
         <table>
           <thead>
@@ -37,6 +39,8 @@ export function DataTable<T>({
                 <th
                   key={column.key}
                   scope="col"
+                  title={column.description}
+                  data-type={column.type ?? 'text'}
                   aria-sort={
                     column.sortDirection === 'asc'
                       ? 'ascending'
