@@ -8,7 +8,7 @@
 
 ## Зависимости
 
-- Node.js 24 LTS (от 24.15). Версия для Docker указана в `.node-version`.
+- Node.js 24 LTS (от 24.15). Версия для Docker указана в `Dockerfile`.
 - pnpm 10.28.2, как указано в `packageManager`.
 - PostgreSQL 17 для локального запуска backend. Базу можно запустить через Compose или использовать доступный экземпляр PostgreSQL.
 - Docker Engine и Docker Compose 2.22+ для запуска в контейнерах.

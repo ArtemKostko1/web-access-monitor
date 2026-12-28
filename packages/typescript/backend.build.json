@@ -1,0 +1,9 @@
+{
+  "extends": "./backend.json",
+  "compilerOptions": {
+    "rootDir": "../../apps/backend/src",
+    "outDir": "../../apps/backend/dist",
+    "sourceMap": true
+  },
+  "include": ["../../apps/backend/src/**/*.ts"]
+}

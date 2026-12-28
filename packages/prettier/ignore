@@ -3,7 +3,7 @@
 **/coverage/
 **/.turbo/
 **/src/generated/prisma/
-pnpm-lock.yaml
+../../pnpm-lock.yaml
 
 # Generated from NestJS Swagger decorators
-docs/swagger/
+../../docs/swagger/

@@ -1,6 +1,6 @@
 # Workspace and deployment
 
-The root `package.json` defines workspace commands, `pnpm-workspace.yaml` defines packages and `turbo.json` defines task dependencies. Shared TypeScript and ESLint settings live at the root. Keep component settings in the component directory.
+The root `package.json` defines workspace commands, `pnpm-workspace.yaml` defines packages and `turbo.json` defines task dependencies. ESLint, Prettier and TypeScript settings live in `packages/`. Component ESLint and TypeScript files forward to those settings so tools can discover them.
 
 Docker targets are defined in `Dockerfile`. The base `compose.yaml` defines the database and application services. Follow the [README](../../README.md) for environment variables and startup commands. Keep real secrets in the ignored `.env` file.
 

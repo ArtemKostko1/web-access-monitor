@@ -1,0 +1,16 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "jsx": "react-jsx",
+    "isolatedModules": true
+  },
+  "include": [
+    "../../apps/frontend/src",
+    "../../apps/frontend/test",
+    "../../apps/frontend/vite.config.ts"
+  ]
+}
