@@ -48,6 +48,14 @@ export function AppRouter({
   const showEmployees =
     account.currentData?.role === 'ADMIN' ||
     account.currentData?.role === 'ANALYST';
+  const roleStatus =
+    account.isLoading || account.isFetching ? (
+      <Center>
+        <Loader aria-label="Проверка роли" />
+      </Center>
+    ) : account.isError ? (
+      <Text role="alert">Не удалось проверить права доступа</Text>
+    ) : null;
   if (checking)
     return (
       <Center mih="100dvh">
@@ -115,33 +123,23 @@ export function AppRouter({
           <Route
             index
             element={
-              account.isLoading || account.isFetching ? (
-                <Center>
-                  <Loader aria-label="Проверка роли" />
-                </Center>
-              ) : account.isError ? (
-                <Text role="alert">Не удалось проверить права доступа</Text>
-              ) : showEmployees ? (
+              roleStatus ??
+              (showEmployees ? (
                 <Navigate to={paths.employees} replace />
               ) : (
                 <Text component="h1">Нет доступных разделов</Text>
-              )
+              ))
             }
           />
           <Route
             path={paths.employees}
             element={
-              account.isLoading || account.isFetching ? (
-                <Center>
-                  <Loader aria-label="Проверка роли" />
-                </Center>
-              ) : account.isError ? (
-                <Text role="alert">Не удалось проверить права доступа</Text>
-              ) : showEmployees && accessToken ? (
+              roleStatus ??
+              (showEmployees && accessToken ? (
                 <EmployeesPage accessToken={accessToken} />
               ) : (
                 <Navigate to={paths.root} replace />
-              )
+              ))
             }
           />
         </Route>
