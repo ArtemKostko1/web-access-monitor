@@ -1,9 +1,3 @@
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "sourceMap": true
-  },
-  "include": ["src/**/*.ts"]
+  "extends": "../../packages/typescript/backend.build.json"
 }
