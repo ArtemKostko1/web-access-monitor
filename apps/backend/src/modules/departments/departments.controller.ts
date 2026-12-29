@@ -55,6 +55,9 @@ export class DepartmentsController {
     description: 'Требуется роль ADMIN.',
   })
   @ApiCreatedResponse({ type: DepartmentDto })
+  @ApiConflictResponse({
+    description: 'Подразделение с таким названием уже существует',
+  })
   @ApiBadRequestResponse()
   create(@Body() dto: DepartmentNameDto) {
     return this.departments.create(dto.name);
@@ -70,6 +73,9 @@ export class DepartmentsController {
     schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
   })
   @ApiOkResponse({ type: DepartmentDto })
+  @ApiConflictResponse({
+    description: 'Подразделение с таким названием уже существует',
+  })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
   update(

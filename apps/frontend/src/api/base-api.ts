@@ -20,6 +20,8 @@ export const baseApi = createApi({
       api.endpoint !== 'login' &&
       api.endpoint !== 'createEmployee' &&
       api.endpoint !== 'departments' &&
+      api.endpoint !== 'createDepartment' &&
+      api.endpoint !== 'updateDepartment' &&
       api.endpoint !== 'roles' &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||
@@ -28,6 +30,6 @@ export const baseApi = createApi({
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;
   },
-  tagTypes: ['Employees'],
+  tagTypes: ['Employees', 'Departments'],
   endpoints: () => ({}),
 });

@@ -150,6 +150,41 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     }
   });
 
+  it('enforces active department names case-insensitively under concurrent requests', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/departments', { method: 'POST', token, body: { name } });
+    const results = await Promise.all([
+      create('  Уникальный Отдел  '),
+      create('уникальный отдел'),
+    ]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const created = results.find((result) => result.status === 201);
+    const other = await create('?????? уникальный отдел');
+    assert.equal(
+      (
+        await request(`/departments/${other.body.id}`, {
+          method: 'PATCH',
+          token,
+          body: { name: ' уникальный отдел ' },
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/departments/${created.body.id}`, {
+          method: 'DELETE',
+          token,
+        })
+      ).status,
+      204,
+    );
+    const reused = await create('уникальный отдел');
+    assert.equal(reused.status, 201);
+    assert.notEqual(reused.body.id, created.body.id);
+  });
+
   it('creates, renames and deletes departments through the API', async () => {
     const token = (await login()).body.accessToken;
     assert.equal(

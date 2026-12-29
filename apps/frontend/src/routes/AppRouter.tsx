@@ -10,6 +10,7 @@ import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
+import { DepartmentsPage } from '../pages/DepartmentsPage/DepartmentsPage';
 import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage';
 import { paths } from './paths';
 
@@ -147,6 +148,17 @@ export function AppRouter({
                 <Navigate to={paths.employees} replace />
               ) : (
                 <Text component="h1">Нет доступных разделов</Text>
+              ))
+            }
+          />
+          <Route
+            path={paths.departments}
+            element={
+              roleStatus ??
+              (showEmployees && accessToken ? (
+                <DepartmentsPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
               ))
             }
           />

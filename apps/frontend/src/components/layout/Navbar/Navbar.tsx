@@ -14,7 +14,11 @@ function NavigationLinks({
   return (
     <nav aria-label="Основная навигация">
       {navigation
-        .filter((item) => showEmployees || item.path !== paths.employees)
+        .filter(
+          (item) =>
+            showEmployees ||
+            (item.path !== paths.employees && item.path !== paths.departments),
+        )
         .map((item) => (
           <NavLink
             key={item.path}

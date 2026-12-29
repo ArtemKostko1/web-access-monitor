@@ -19,11 +19,19 @@ export class DepartmentsService {
   }
 
   /** Creates a department with the supplied name. */
-  create(name: string) {
-    return this.db.department.create({
-      data: { name: name.trim() },
-      select: { id: true, name: true },
-    });
+  async create(name: string) {
+    try {
+      return await this.db.department.create({
+        data: { name: name.trim() },
+        select: { id: true, name: true },
+      });
+    } catch (error) {
+      if (this.hasCode(error, 'P2002'))
+        throw new ConflictException(
+          'Подразделение с таким названием уже существует',
+        );
+      throw error;
+    }
   }
 
   /** Renames an existing department. */
@@ -35,6 +43,10 @@ export class DepartmentsService {
         select: { id: true, name: true },
       });
     } catch (error) {
+      if (this.hasCode(error, 'P2002'))
+        throw new ConflictException(
+          'Подразделение с таким названием уже существует',
+        );
       if (this.hasCode(error, 'P2025'))
         throw new NotFoundException('Подразделение не найдено');
       throw error;
