@@ -18,6 +18,7 @@ export const baseApi = createApi({
     const result = await query(args, api, options);
     if (
       api.endpoint !== 'login' &&
+      api.endpoint !== 'createEmployee' &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||
         result.error.status === 'TIMEOUT_ERROR')

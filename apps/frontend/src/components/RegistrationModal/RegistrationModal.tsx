@@ -59,6 +59,38 @@ export function RegistrationModal({
         error.status === 409
       )
         setErrors({ username: 'Этот логин уже занят' });
+      else if (
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        error.status === 400 &&
+        'data' in error &&
+        typeof error.data === 'object' &&
+        error.data !== null &&
+        'message' in error.data &&
+        error.data.message === 'Подразделение не найдено'
+      )
+        setErrors({ departmentId: 'Подразделение не найдено' });
+      else if (
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        error.status === 400 &&
+        'data' in error &&
+        typeof error.data === 'object' &&
+        error.data !== null &&
+        'message' in error.data &&
+        (typeof error.data.message === 'string' ||
+          (Array.isArray(error.data.message) &&
+            error.data.message.every(
+              (item: unknown) => typeof item === 'string',
+            )))
+      )
+        setServerError(
+          Array.isArray(error.data.message)
+            ? error.data.message.join('. ')
+            : error.data.message,
+        );
       else
         setServerError(
           'Не удалось создать сотрудника. Проверьте данные и попробуйте снова',

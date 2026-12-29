@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Provider } from 'react-redux';
-import { baseApi } from '../../src/api/base-api';
+import { baseApi, SERVER_UNAVAILABLE } from '../../src/api/base-api';
 import { EmployeesPage } from '../../src/pages/EmployeesPage/EmployeesPage';
 
 afterEach(() => {
@@ -64,6 +64,8 @@ it('администратор открывает форму и видит ош�
 it('сохраняет данные при конфликте, затем создаёт сотрудника и обновляет список', async () => {
   let created = false;
   let attempts = 0;
+  const unavailable = vi.fn();
+  window.addEventListener(SERVER_UNAVAILABLE, unavailable);
   const bodies: unknown[] = [];
   vi.stubGlobal(
     'fetch',
@@ -71,12 +73,18 @@ it('сохраняет данные при конфликте, затем соз
       const path = new URL(request.url).pathname;
       if (request.method === 'POST') {
         bodies.push(await request.clone().json());
-        if (++attempts === 1)
+        if (++attempts === 1) throw new TypeError('Network error');
+        if (attempts === 2)
+          return new Response(
+            JSON.stringify({ message: 'Подразделение не найдено' }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          );
+        if (attempts === 3)
           return new Response('{}', {
             status: 500,
             headers: { 'Content-Type': 'application/json' },
           });
-        if (attempts === 2)
+        if (attempts === 4)
           return new Response('{}', {
             status: 409,
             headers: { 'Content-Type': 'application/json' },
@@ -150,6 +158,16 @@ it('сохраняет данные при конфликте, затем соз
   expect(
     await within(dialog).findByText(/Не удалось создать сотрудника/),
   ).toBeInTheDocument();
+  expect(unavailable).not.toHaveBeenCalled();
+  expect(within(dialog).getByLabelText('ФИО')).toHaveValue('Иван Иванов');
+  await user.click(within(dialog).getByRole('button', { name: 'Создать' }));
+  expect(
+    await within(dialog).findByText('Подразделение не найдено'),
+  ).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Создать' }));
+  expect(
+    await within(dialog).findByText(/Не удалось создать сотрудника/),
+  ).toBeInTheDocument();
   expect(within(dialog).getByLabelText('ФИО')).toHaveValue('Иван Иванов');
   await user.click(within(dialog).getByRole('button', { name: 'Создать' }));
   expect(
@@ -168,7 +186,20 @@ it('сохраняет данные при конфликте, затем соз
   expect(
     await screen.findByRole('cell', { name: 'Иван Иванов' }),
   ).toBeInTheDocument();
+  window.removeEventListener(SERVER_UNAVAILABLE, unavailable);
   expect(bodies).toEqual([
+    {
+      fullName: 'Иван Иванов',
+      username: 'ivan',
+      departmentId: 7,
+      role: 'EMPLOYEE',
+    },
+    {
+      fullName: 'Иван Иванов',
+      username: 'ivan',
+      departmentId: 7,
+      role: 'EMPLOYEE',
+    },
     {
       fullName: 'Иван Иванов',
       username: 'ivan',
