@@ -20,7 +20,7 @@ import { DataTable } from '../../components/ui/DataTable/DataTable';
 import styles from './DepartmentsPage.module.css';
 import { DeleteDepartmentModal } from './DeleteDepartmentModal';
 
-/** Displays the department directory for the supplied session and role; administrators can create and rename entries. */
+/** Displays the department directory; administrators can create, rename and delete entries. */
 export function DepartmentsPage({
   accessToken,
   role,

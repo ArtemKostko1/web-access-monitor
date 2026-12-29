@@ -15,6 +15,7 @@ import {
   type Department,
 } from '../../api/departments-api';
 
+/** Collects employee transfers and confirms deletion without changing data until submission. */
 export function DeleteDepartmentModal({
   department,
   departments,

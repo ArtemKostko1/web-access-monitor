@@ -538,6 +538,54 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
         .items[0].departmentId,
       source.id,
     );
+    docker([
+      'exec',
+      container,
+      'psql',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-c',
+      `CREATE FUNCTION reject_transfer_history() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test rollback'; END; $$; CREATE TRIGGER reject_transfer BEFORE INSERT ON "DepartmentTransfer" FOR EACH ROW EXECUTE FUNCTION reject_transfer_history();`,
+    ]);
+    assert.equal(
+      (
+        await request(`/departments/${source.id}`, {
+          method: 'DELETE',
+          token,
+          body: {
+            transfers: [{ employeeId: employee.id, departmentId: target.id }],
+          },
+        })
+      ).status,
+      500,
+    );
+    assert.equal(
+      (await request(`/users?usernameExact=transfer-test`, { token })).body
+        .items[0].departmentId,
+      source.id,
+    );
+    assert.ok(
+      (await request('/departments', { token })).body.some(
+        (item) => item.id === source.id,
+      ),
+    );
+    docker([
+      'exec',
+      container,
+      'psql',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-c',
+      'DROP TRIGGER reject_transfer ON "DepartmentTransfer"; DROP FUNCTION reject_transfer_history();',
+    ]);
     assert.equal(
       (
         await request(`/departments/${source.id}`, {
