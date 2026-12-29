@@ -18,7 +18,7 @@ import {
   type Category,
 } from '../../api/categories-api';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
-import styles from '../DepartmentsPage/DepartmentsPage.module.css';
+import styles from './CategoriesPage.module.css';
 
 export function CategoriesPage({
   accessToken,
@@ -242,3 +242,4 @@ export function CategoriesPage({
     </>
   );
 }
+

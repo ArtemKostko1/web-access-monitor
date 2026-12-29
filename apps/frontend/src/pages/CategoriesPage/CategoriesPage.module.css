@@ -1,0 +1,20 @@
+.table {
+  height: 100%;
+  min-height: 0;
+}
+
+.withActions table {
+  table-layout: fixed;
+}
+
+.withActions th:last-child,
+.withActions td:last-child {
+  box-sizing: border-box;
+  width: 120px;
+  text-align: center;
+}
+
+.withActions td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
