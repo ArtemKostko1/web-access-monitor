@@ -298,23 +298,37 @@ it('распределяет сотрудников и удаляет подра
     { id: 1, name: 'Исходный' },
     { id: 2, name: 'Целевой' },
   ];
+  let employees = [
+    {
+      id: 7,
+      fullName: 'Иван Иванов',
+      username: 'ivan',
+      roleTitle: 'Сотрудник',
+      blocked: true,
+    },
+  ];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
+      if (request.method === 'POST' && request.url.includes('/transfers')) {
+        expect(await request.json()).toEqual({
+          employeeIds: [7],
+          departmentId: 2,
+        });
+        employees = [];
+        return new Response(null, { status: 204 });
+      }
       if (request.method === 'DELETE') {
         expect(await request.json()).toEqual({
-          transfers: [{ employeeId: 7, departmentId: 2 }],
+          transfers: [],
         });
         items = items.slice(1);
         return new Response(null, { status: 204 });
       }
       if (request.url.includes('/departments/1/employees'))
-        return new Response(
-          JSON.stringify([
-            { id: 7, fullName: 'Иван', username: 'ivan', blocked: true },
-          ]),
-          { headers: { 'Content-Type': 'application/json' } },
-        );
+        return new Response(JSON.stringify(employees), {
+          headers: { 'Content-Type': 'application/json' },
+        });
       return new Response(JSON.stringify(items), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -335,7 +349,9 @@ it('распределяет сотрудников и удаляет подра
   await screen.findByText('Исходный');
   await userEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
   expect(
-    await screen.findByRole('checkbox', { name: /Иван/ }),
+    await screen.findByRole('checkbox', {
+      name: /Иван Иванов.*ivan.*Сотрудник/,
+    }),
   ).toBeInTheDocument();
   await userEvent.click(screen.getByRole('checkbox', { name: /Иван/ }));
   await userEvent.selectOptions(
@@ -343,9 +359,14 @@ it('распределяет сотрудников и удаляет подра
     '2',
   );
   await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Удалить подразделение' }),
+    ).toBeEnabled(),
+  );
   expect(
-    screen.getByRole('button', { name: 'Удалить подразделение' }),
-  ).toBeEnabled();
+    screen.queryByText('Запланированные переводы'),
+  ).not.toBeInTheDocument();
   await userEvent.click(
     screen.getByRole('button', { name: 'Удалить подразделение' }),
   );
@@ -368,18 +389,36 @@ it('сохраняет распределение при конфликте со
     { id: 2, name: 'Целевой' },
   ];
   let employees = [
-    { id: 7, fullName: 'Иван', username: 'ivan', blocked: false },
+    {
+      id: 7,
+      fullName: 'Иван',
+      username: 'ivan',
+      roleTitle: 'Аналитик',
+      blocked: false,
+    },
   ];
   let attempts = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: Request) => {
+      if (request.method === 'POST' && request.url.includes('/transfers')) {
+        const body = (await request.json()) as { employeeIds: number[] };
+        employees = employees.filter(
+          (item) => !body.employeeIds.includes(item.id),
+        );
+        return new Response(null, { status: 204 });
+      }
       if (request.method === 'DELETE') {
         attempts++;
         if (attempts === 1) {
           employees = [
-            ...employees,
-            { id: 8, fullName: 'Анна', username: 'anna', blocked: true },
+            {
+              id: 8,
+              fullName: 'Анна',
+              username: 'anna',
+              roleTitle: 'Сотрудник',
+              blocked: true,
+            },
           ];
           return new Response(JSON.stringify({ message: 'Состав изменился' }), {
             status: 409,
@@ -387,10 +426,7 @@ it('сохраняет распределение при конфликте со
           });
         }
         expect(await request.json()).toEqual({
-          transfers: [
-            { employeeId: 7, departmentId: 2 },
-            { employeeId: 8, departmentId: 2 },
-          ],
+          transfers: [],
         });
         return new Response(null, { status: 204 });
       }
@@ -422,22 +458,116 @@ it('сохраняет распределение при конфликте со
     '2',
   );
   await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Удалить подразделение' }),
+    ).toBeEnabled(),
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
-  await userEvent.click(
-    await screen.findByRole('button', { name: 'Остаться' }),
+  await userEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Удалить подразделение' }),
+    ).toBeEnabled(),
   );
   await userEvent.click(
     screen.getByRole('button', { name: 'Удалить подразделение' }),
   );
   await userEvent.click(await screen.findByRole('checkbox', { name: /Анна/ }));
-  expect(screen.getByText(/Иван.*Целевой/)).toBeInTheDocument();
+  expect(
+    screen.queryByText('Запланированные переводы'),
+  ).not.toBeInTheDocument();
   await userEvent.selectOptions(
     screen.getByRole('combobox', { name: 'Целевое подразделение' }),
     '2',
   );
   await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Удалить подразделение' }),
+    ).toBeEnabled(),
+  );
   await userEvent.click(
     screen.getByRole('button', { name: 'Удалить подразделение' }),
   );
   await vi.waitFor(() => expect(attempts).toBe(2));
+});
+
+it('сохраняет окно после потери ответа и обновляет состав перед повторной операцией', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const departments = [
+    { id: 1, name: 'Исходный' },
+    { id: 2, name: 'Целевой' },
+  ];
+  let employees = [
+    {
+      id: 7,
+      fullName: 'Иван',
+      username: 'ivan',
+      roleTitle: 'Сотрудник',
+      blocked: false,
+    },
+  ];
+  const unavailable = vi.fn();
+  window.addEventListener('app:server-unavailable', unavailable);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'POST' && request.url.includes('/transfers')) {
+        employees = [];
+        throw new TypeError('Network unavailable after transfer');
+      }
+      return new Response(
+        JSON.stringify(
+          request.url.includes('/employees') ? employees : departments,
+        ),
+        { headers: { 'Content-Type': 'application/json' } },
+      );
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DepartmentsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findByText('Исходный');
+  await userEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Иван/ }));
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Целевое подразделение' }),
+    '2',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  expect(
+    await screen.findByRole('button', { name: 'Обновить список' }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /Иван/ })).toBeChecked();
+  expect(screen.getByRole('button', { name: 'Перевести' })).toBeDisabled();
+  expect(unavailable).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Обновить список' }),
+  );
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Удалить подразделение' }),
+    ).toBeEnabled(),
+  );
+  expect(
+    screen.queryByRole('checkbox', { name: /Иван/ }),
+  ).not.toBeInTheDocument();
+  window.removeEventListener('app:server-unavailable', unavailable);
 });

@@ -1,4 +1,4 @@
-﻿import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsString,
   Matches,
@@ -8,6 +8,8 @@ import {
   IsArray,
   ValidateNested,
   IsOptional,
+  ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -34,7 +36,23 @@ export class DepartmentEmployeeDto {
   @ApiProperty({ type: 'integer' }) id!: number;
   @ApiProperty() fullName!: string;
   @ApiProperty() username!: string;
+  @ApiProperty() roleTitle!: string;
   @ApiProperty() blocked!: boolean;
+}
+
+export class TransferPersonDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) id!: number;
+  @ApiProperty() fullName!: string;
+  @ApiProperty() username!: string;
+}
+
+export class DepartmentTransferHistoryDto {
+  @ApiProperty({ type: 'integer', minimum: 1 }) id!: number;
+  @ApiProperty({ type: TransferPersonDto }) employee!: TransferPersonDto;
+  @ApiProperty({ type: DepartmentDto }) fromDepartment!: DepartmentDto;
+  @ApiProperty({ type: DepartmentDto }) toDepartment!: DepartmentDto;
+  @ApiProperty({ type: TransferPersonDto }) actor!: TransferPersonDto;
+  @ApiProperty({ type: 'string', format: 'date-time' }) transferredAt!: Date;
 }
 
 export class DepartmentTransferDto {
@@ -57,4 +75,21 @@ export class DeleteDepartmentDto {
   @ValidateNested({ each: true })
   @Type(() => DepartmentTransferDto)
   transfers!: DepartmentTransferDto[];
+}
+
+export class TransferDepartmentEmployeesDto {
+  @ApiProperty({ type: [Number], minItems: 1, uniqueItems: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(2147483647, { each: true })
+  employeeIds!: number[];
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  departmentId!: number;
 }

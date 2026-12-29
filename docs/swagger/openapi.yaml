@@ -479,7 +479,9 @@ paths:
           required: true
           in: path
           schema:
-            type: number
+            type: integer
+            minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: ""
@@ -489,12 +491,66 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DepartmentEmployeeDto"
+        "400":
+          description: ""
         "401": *a7
         "403": *a8
         "404":
           description: ""
       security: *a9
       summary: Получить действующих сотрудников подразделения
+      tags: *a10
+  /api/departments/transfers/history:
+    get:
+      description: Требуется роль ADMIN. Включает записи удалённых сотрудников и
+        подразделений.
+      operationId: DepartmentsController_transferHistory
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentTransferHistoryDto"
+        "401": *a7
+        "403": *a8
+      security: *a9
+      summary: Получить историю переводов сотрудников
+      tags: *a10
+  /api/departments/{id}/transfers:
+    post:
+      description: Требуется роль ADMIN. Переводы сохраняются сразу.
+      operationId: DepartmentsController_transfer
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferDepartmentEmployeesDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+        "401": *a7
+        "403": *a8
+        "404":
+          description: ""
+        "409":
+          description: Состав или целевое подразделение изменились
+      security: *a9
+      summary: Перевести сотрудников в другое подразделение
       tags: *a10
 info:
   title: Web Access Monitor API
@@ -708,13 +764,70 @@ components:
           type: string
         username:
           type: string
+        roleTitle:
+          type: string
         blocked:
           type: boolean
       required:
         - id
         - fullName
         - username
+        - roleTitle
         - blocked
+    TransferPersonDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        fullName:
+          type: string
+        username:
+          type: string
+      required:
+        - id
+        - fullName
+        - username
+    DepartmentTransferHistoryDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        employee:
+          $ref: "#/components/schemas/TransferPersonDto"
+        fromDepartment:
+          $ref: "#/components/schemas/DepartmentDto"
+        toDepartment:
+          $ref: "#/components/schemas/DepartmentDto"
+        actor:
+          $ref: "#/components/schemas/TransferPersonDto"
+        transferredAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - employee
+        - fromDepartment
+        - toDepartment
+        - actor
+        - transferredAt
+    TransferDepartmentEmployeesDto:
+      type: object
+      properties:
+        employeeIds:
+          minItems: 1
+          uniqueItems: true
+          type: array
+          items:
+            type: number
+        departmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - employeeIds
+        - departmentId
     DepartmentTransferDto:
       type: object
       properties:

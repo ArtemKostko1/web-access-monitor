@@ -22,6 +22,9 @@ export const baseApi = createApi({
       api.endpoint !== 'departments' &&
       api.endpoint !== 'createDepartment' &&
       api.endpoint !== 'updateDepartment' &&
+      api.endpoint !== 'departmentEmployees' &&
+      api.endpoint !== 'transferDepartmentEmployees' &&
+      api.endpoint !== 'deleteDepartment' &&
       api.endpoint !== 'roles' &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||

@@ -1,4 +1,4 @@
-﻿import {
+import {
   ConflictException,
   Injectable,
   NotFoundException,
@@ -59,11 +59,85 @@ export class DepartmentsService {
       !(await this.db.department.findFirst({ where: { id, deletedAt: null } }))
     )
       throw new NotFoundException('Подразделение не найдено');
-    return this.db.user.findMany({
+    const employees = await this.db.user.findMany({
       where: { departmentId: id, deletedAt: null },
-      select: { id: true, fullName: true, username: true, blocked: true },
+      select: {
+        id: true,
+        fullName: true,
+        username: true,
+        blocked: true,
+        role: { select: { title: true } },
+      },
       orderBy: { id: 'asc' },
     });
+    return employees.map(({ role, ...employee }) => ({
+      ...employee,
+      roleTitle: role.title,
+    }));
+  }
+
+  /** Returns transfer history, including records associated with deleted entities. */
+  transferHistory() {
+    const person = { id: true, fullName: true, username: true } as const;
+    const department = { id: true, name: true } as const;
+    return this.db.departmentTransfer.findMany({
+      select: {
+        id: true,
+        employee: { select: person },
+        fromDepartment: { select: department },
+        toDepartment: { select: department },
+        actor: { select: person },
+        transferredAt: true,
+      },
+      orderBy: [{ transferredAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  /** Immediately transfers selected active employees and records their history atomically. */
+  async transfer(
+    id: number,
+    employeeIds: number[],
+    departmentId: number,
+    actorId: number,
+  ): Promise<void> {
+    try {
+      await this.db.$transaction(
+        async (tx) => {
+          const ids = [...new Set([id, departmentId])].sort((a, b) => a - b);
+          const locked = await tx.$queryRaw<
+            { id: number }[]
+          >`SELECT id FROM departments WHERE id = ANY(${ids}::int[]) AND "deletedAt" IS NULL ORDER BY id FOR UPDATE`;
+          if (!locked.some((row) => row.id === id))
+            throw new NotFoundException('Подразделение не найдено');
+          if (departmentId === id || locked.length !== 2)
+            throw new ConflictException('Целевое подразделение недоступно');
+          const employees = await tx.$queryRaw<
+            { id: number }[]
+          >`SELECT id FROM "User" WHERE id = ANY(${employeeIds}::int[]) AND "departmentId" = ${id} AND "deletedAt" IS NULL ORDER BY id FOR UPDATE`;
+          if (employees.length !== employeeIds.length)
+            throw new ConflictException('Состав подразделения изменился');
+          for (const employee of employees) {
+            await tx.user.update({
+              where: { id: employee.id },
+              data: { departmentId },
+            });
+            await tx.departmentTransfer.create({
+              data: {
+                employeeId: employee.id,
+                fromDepartmentId: id,
+                toDepartmentId: departmentId,
+                actorId,
+              },
+            });
+          }
+        },
+        { isolationLevel: 'Serializable' },
+      );
+    } catch (error) {
+      if (this.hasCode(error, 'P2034'))
+        throw new ConflictException('Состав подразделения изменился');
+      throw error;
+    }
   }
 
   /** Transfers the current employees and soft-deletes the department atomically. */

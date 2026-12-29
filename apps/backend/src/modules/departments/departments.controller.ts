@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   Body,
   Controller,
@@ -32,6 +32,8 @@ import {
   DepartmentNameDto,
   DepartmentEmployeeDto,
   DeleteDepartmentDto,
+  TransferDepartmentEmployeesDto,
+  DepartmentTransferHistoryDto,
 } from './dto/department.dto.js';
 import { DepartmentsService } from './departments.service.js';
 
@@ -97,11 +99,57 @@ export class DepartmentsController {
     summary: 'Получить действующих сотрудников подразделения',
     description: 'Требуется роль ADMIN.',
   })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
   @ApiOkResponse({ type: DepartmentEmployeeDto, isArray: true })
+  @ApiBadRequestResponse()
   @ApiNotFoundResponse()
   employees(@Param('id', ParseIntPipe) id: number) {
     this.validateId(id);
     return this.departments.employees(id);
+  }
+
+  @Get('transfers/history')
+  @ApiOperation({
+    summary: 'Получить историю переводов сотрудников',
+    description:
+      'Требуется роль ADMIN. Включает записи удалённых сотрудников и подразделений.',
+  })
+  @ApiOkResponse({ type: DepartmentTransferHistoryDto, isArray: true })
+  transferHistory() {
+    return this.departments.transferHistory();
+  }
+
+  @Post(':id/transfers')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Перевести сотрудников в другое подразделение',
+    description: 'Требуется роль ADMIN. Переводы сохраняются сразу.',
+  })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({
+    description: 'Состав или целевое подразделение изменились',
+  })
+  transfer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TransferDepartmentEmployeesDto,
+    @Req() request: { user: { id: number } },
+  ) {
+    this.validateId(id);
+    return this.departments.transfer(
+      id,
+      dto.employeeIds,
+      dto.departmentId,
+      request.user.id,
+    );
   }
 
   @Delete(':id')

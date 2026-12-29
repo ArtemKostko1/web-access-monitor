@@ -510,6 +510,7 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(employees.status, 200);
     assert.equal(employees.body.length, 1);
     assert.equal(employees.body[0].id, employee.id);
+    assert.equal(employees.body[0].roleTitle, 'Сотрудник');
     assert.equal(employees.body[0].blocked, true);
     assert.equal(
       (
@@ -628,6 +629,136 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       `SELECT "departmentId" FROM "User" WHERE username = 'old-transfer'`,
     ]).trim();
     assert.equal(deletedDepartment, String(source.id));
+  });
+  it('immediately transfers selected employees and records their history', async () => {
+    const token = (await login()).body.accessToken;
+    const source = (
+      await request('/departments', {
+        method: 'POST',
+        token,
+        body: { name: 'Немедленный перевод' },
+      })
+    ).body;
+    const target = (
+      await request('/departments', {
+        method: 'POST',
+        token,
+        body: { name: 'Новое подразделение' },
+      })
+    ).body;
+    const employee = (
+      await request('/users', {
+        method: 'POST',
+        token,
+        body: {
+          fullName: 'Новый перевод',
+          username: 'immediate-transfer',
+          role: 'EMPLOYEE',
+          departmentId: source.id,
+        },
+      })
+    ).body;
+    const path = `/departments/${source.id}/transfers`;
+    const send = (body, currentToken = token) =>
+      request(path, { method: 'POST', token: currentToken, body });
+    assert.equal(
+      (
+        await send({
+          employeeIds: [employee.id, employee.id],
+          departmentId: target.id,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: source.id }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await send(
+          { employeeIds: [employee.id], departmentId: target.id },
+          (await login('alpha')).body.accessToken,
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: target.id }))
+        .status,
+      204,
+    );
+    assert.equal(
+      (await request('/users?usernameExact=immediate-transfer', { token })).body
+        .items[0].departmentId,
+      target.id,
+    );
+    assert.deepEqual(
+      (await request(`/departments/${source.id}/employees`, { token })).body,
+      [],
+    );
+    const history = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `SELECT "fromDepartmentId", "toDepartmentId", "actorId" FROM "DepartmentTransfer" WHERE "employeeId" = ${employee.id}`,
+    ]).trim();
+    assert.equal(history, `${source.id}|${target.id}|1`);
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: target.id }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/departments/${source.id}`, {
+          method: 'DELETE',
+          token,
+          body: { transfers: [] },
+        })
+      ).status,
+      204,
+    );
+    const historyResponse = await request('/departments/transfers/history', {
+      token,
+    });
+    assert.equal(historyResponse.status, 200);
+    const entry = historyResponse.body.find(
+      (item) => item.employee.id === employee.id,
+    );
+    assert.deepEqual(entry.employee, {
+      id: employee.id,
+      fullName: 'Новый перевод',
+      username: 'immediate-transfer',
+    });
+    assert.deepEqual(entry.fromDepartment, source);
+    assert.deepEqual(entry.toDepartment, target);
+    assert.equal(entry.actor.username, 'admin');
+    assert.ok(!Number.isNaN(Date.parse(entry.transferredAt)));
+    assert.equal((await request('/departments/transfers/history')).status, 401);
+    assert.equal(
+      (
+        await request('/departments/transfers/history', {
+          token: (await login('alpha')).body.accessToken,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/departments/transfers/history', {
+          token: (await login('worker')).body.accessToken,
+        })
+      ).status,
+      403,
+    );
   });
   it('does not strand an employee when creation races department deletion', async () => {
     const token = (await login()).body.accessToken;

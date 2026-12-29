@@ -1,4 +1,4 @@
-﻿import { baseApi } from './base-api';
+import { baseApi } from './base-api';
 
 export interface Department {
   id: number;
@@ -8,6 +8,7 @@ export interface DepartmentEmployee {
   id: number;
   fullName: string;
   username: string;
+  roleTitle: string;
   blocked: boolean;
 }
 const departmentsApi = baseApi.injectEndpoints({
@@ -27,6 +28,23 @@ const departmentsApi = baseApi.injectEndpoints({
         url: `departments/${id}/employees`,
         headers: { Authorization: `Bearer ${accessToken}` },
       }),
+    }),
+    transferDepartmentEmployees: builder.mutation<
+      void,
+      {
+        id: number;
+        accessToken: string;
+        employeeIds: number[];
+        departmentId: number;
+      }
+    >({
+      query: ({ id, accessToken, ...body }) => ({
+        url: `departments/${id}/transfers`,
+        method: 'POST',
+        body,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
     }),
     deleteDepartment: builder.mutation<
       void,
@@ -76,6 +94,7 @@ export const {
   useDepartmentsQuery,
   useDepartmentEmployeesQuery,
   useDeleteDepartmentMutation,
+  useTransferDepartmentEmployeesMutation,
   useCreateDepartmentMutation,
   useUpdateDepartmentMutation,
 } = departmentsApi;

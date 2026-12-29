@@ -138,7 +138,7 @@ export function DepartmentsPage({
           actions={
             role === 'ADMIN'
               ? (item) => (
-                  <Group gap={4}>
+                  <Group gap={4} justify="center">
                     <ActionIcon
                       variant="subtle"
                       aria-label="Изменить"
@@ -190,7 +190,10 @@ export function DepartmentsPage({
           department={deleting}
           departments={departments.data ?? []}
           accessToken={accessToken}
-          refreshDepartments={async () => (await departments.refetch()).data}
+          refreshDepartments={async () => {
+            const result = await departments.refetch();
+            return result.isError ? undefined : result.data;
+          }}
           onClose={() => setDeleting(null)}
         />
       )}
