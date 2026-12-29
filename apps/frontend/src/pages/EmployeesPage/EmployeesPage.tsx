@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
-import { ActionIcon, Group, Select, Text, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Group,
+  Select,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import {
   useEmployeesQuery,
   type Employee,
@@ -14,8 +21,17 @@ import {
   type TableColumn,
 } from '../../components/ui/DataTable/DataTable';
 import styles from './EmployeesPage.module.css';
+import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 
-export function EmployeesPage({ accessToken }: { accessToken: string }) {
+export function EmployeesPage({
+  accessToken,
+  role,
+}: {
+  accessToken: string;
+  role?: string;
+}) {
+  const [registering, setRegistering] = useState(false);
+  const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: 20,
@@ -65,13 +81,37 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
   return (
     <div className={styles.page}>
+      {registering && role === 'ADMIN' && (
+        <RegistrationModal
+          accessToken={accessToken}
+          onClose={() => setRegistering(false)}
+          onSuccess={(username) => {
+            setQuery({ page: 1, pageSize: 20, usernameExact: username });
+            setRegistering(false);
+            setCreated(true);
+          }}
+        />
+      )}
       <DataTable
         title="Сотрудники"
         columns={columns}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
+        headerAction={
+          role === 'ADMIN' && (
+            <Button
+              onClick={() => {
+                setCreated(false);
+                setRegistering(true);
+              }}
+            >
+              Добавить сотрудника
+            </Button>
+          )
+        }
         tools={
           <>
+            {created && <Text role="status">Сотрудник создан</Text>}
             <Group align="end" className={styles.filters}>
               <TextInput
                 label="ФИО"
@@ -82,9 +122,12 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
               />
               <TextInput
                 label="Логин"
-                value={query.username ?? ''}
+                value={query.usernameExact ?? query.username ?? ''}
                 onChange={(e) =>
-                  change({ username: e.currentTarget.value || undefined })
+                  change({
+                    username: e.currentTarget.value || undefined,
+                    usernameExact: undefined,
+                  })
                 }
               />
               <Select
@@ -110,6 +153,14 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
                     : undefined
                 }
               />
+              {departments.isError && (
+                <Button
+                  variant="subtle"
+                  onClick={() => void departments.refetch()}
+                >
+                  Повторить загрузку подразделений
+                </Button>
+              )}
               <Select
                 label="Роль"
                 clearable
@@ -124,6 +175,11 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
                   change({ role: (v as Role | null) ?? undefined })
                 }
               />
+              {roles.isError && (
+                <Button variant="subtle" onClick={() => void roles.refetch()}>
+                  Повторить загрузку ролей
+                </Button>
+              )}
               <Select
                 label="Состояние"
                 clearable

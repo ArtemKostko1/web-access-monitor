@@ -10,12 +10,13 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding sorting, actions and footer controls to the caller. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller. */
 export function DataTable<T>({
   title,
   columns,
   records,
   recordKey,
+  headerAction,
   tools,
   actions,
   footer,
@@ -24,13 +25,17 @@ export function DataTable<T>({
   columns: TableColumn<T>[];
   records: T[];
   recordKey: (record: T) => string | number;
+  headerAction?: ReactNode;
   tools?: ReactNode;
   actions?: (record: T) => ReactNode;
   footer?: ReactNode;
 }) {
   return (
     <section className={styles.container} aria-label={title}>
-      <h1>{title}</h1>
+      <header className={styles.header}>
+        <h1>{title}</h1>
+        {headerAction}
+      </header>
       {tools && <div className={styles.tools}>{tools}</div>}
       <div className={styles.scroll}>
         <table>

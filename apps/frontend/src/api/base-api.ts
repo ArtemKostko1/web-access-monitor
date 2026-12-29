@@ -18,6 +18,9 @@ export const baseApi = createApi({
     const result = await query(args, api, options);
     if (
       api.endpoint !== 'login' &&
+      api.endpoint !== 'createEmployee' &&
+      api.endpoint !== 'departments' &&
+      api.endpoint !== 'roles' &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||
         result.error.status === 'TIMEOUT_ERROR')
@@ -25,5 +28,6 @@ export const baseApi = createApi({
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;
   },
+  tagTypes: ['Employees'],
   endpoints: () => ({}),
 });

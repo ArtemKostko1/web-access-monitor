@@ -92,6 +92,7 @@ export class UsersService {
       pageSize,
       fullName,
       username,
+      usernameExact,
       departmentId,
       department,
       role,
@@ -106,6 +107,9 @@ export class UsersService {
         : {}),
       ...(username
         ? { username: { contains: username, mode: 'insensitive' } }
+        : {}),
+      ...(usernameExact !== undefined
+        ? { AND: [{ username: { equals: usernameExact } }] }
         : {}),
       ...(departmentId !== undefined ? { departmentId } : {}),
       ...(department
