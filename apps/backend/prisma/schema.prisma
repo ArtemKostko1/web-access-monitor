@@ -76,3 +76,12 @@ model DepartmentTransfer {
   actor User @relation("TransferActor", fields: [actorId], references: [id])
   transferredAt DateTime @default(now())
 }
+
+model ResourceCategory {
+  id Int @id @default(autoincrement())
+  name String
+  isSystem Boolean @default(false)
+  deletedAt DateTime?
+
+  @@map("resource_categories")
+}

@@ -796,4 +796,106 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal(listed, creation.status === 201);
   });
+  it('creates and renames resource categories with normalized unique names', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/categories', { method: 'POST', token, body: { name } });
+    const created = await create('  News  ');
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, 'News');
+    assert.equal((await create('news')).status, 409);
+    const renamed = await request(`/categories/${created.body.id}`, {
+      method: 'PATCH',
+      token,
+      body: { name: ' Media ' },
+    });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.body.id, created.body.id);
+    assert.equal(renamed.body.name, 'Media');
+  });
+
+  it('protects the system category and enforces category access', async () => {
+    const token = (await login()).body.accessToken;
+    const list = await request('/categories', { token });
+    const system = list.body.find((item) => item.isSystem);
+    assert.equal(
+      system.name,
+      '\u041d\u0435 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0435\u043d\u043e',
+    );
+    assert.equal(
+      (
+        await request(`/categories/${system.id}`, {
+          method: 'PATCH',
+          token,
+          body: { name: 'Changed' },
+        })
+      ).status,
+      409,
+    );
+    assert.notEqual(
+      (await request(`/categories/${system.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    assert.equal((await request('/categories')).status, 401);
+    for (const role of ['ANALYST', 'EMPLOYEE']) {
+      const passwordHash = hashSync('password123', 4);
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        {
+          input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT '${role}', 'category-${role}', '${passwordHash}', id, 1, now() FROM "Role" WHERE code = '${role}'`,
+          stdio: 'pipe',
+        },
+      );
+      const restricted = (await login(`category-${role}`)).body.accessToken;
+      assert.equal(
+        (await request('/categories', { token: restricted })).status,
+        role === 'ANALYST' ? 200 : 403,
+      );
+      assert.equal(
+        (
+          await request('/categories', {
+            method: 'POST',
+            token: restricted,
+            body: { name: 'Denied' },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`/categories/${system.id}`, {
+            method: 'PATCH',
+            token: restricted,
+            body: { name: 'Denied' },
+          })
+        ).status,
+        403,
+      );
+    }
+  });
+  it('rejects concurrent duplicate category names and invalid input', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/categories', { method: 'POST', token, body: { name } });
+    assert.deepEqual(
+      (await Promise.all([create('Concurrent'), create(' concurrent ')]))
+        .map((r) => r.status)
+        .sort(),
+      [201, 409],
+    );
+    assert.equal((await create('   ')).status, 400);
+    assert.equal((await create('first\nsecond')).status, 400);
+  });
 });

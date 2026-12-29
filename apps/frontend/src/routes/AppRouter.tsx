@@ -10,6 +10,7 @@ import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
+import { CategoriesPage } from '../pages/CategoriesPage/CategoriesPage';
 import { DepartmentsPage } from '../pages/DepartmentsPage/DepartmentsPage';
 import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage';
 import { paths } from './paths';
@@ -157,6 +158,17 @@ export function AppRouter({
               roleStatus ??
               (showEmployees && accessToken ? (
                 <DepartmentsPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
+          <Route
+            path={paths.categories}
+            element={
+              roleStatus ??
+              (showEmployees && accessToken ? (
+                <CategoriesPage accessToken={accessToken} role={role} />
               ) : (
                 <Navigate to={paths.root} replace />
               ))

@@ -552,6 +552,91 @@ paths:
       security: *a9
       summary: Перевести сотрудников в другое подразделение
       tags: *a10
+  /api/categories:
+    get:
+      description: Требуется роль ADMIN или ANALYST.
+      operationId: CategoriesController_list
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryDto"
+        "401": &a11
+          description: ""
+        "403": &a12
+          description: ""
+      security: &a13
+        - access-token: []
+      summary: Получить действующие категории
+      tags: &a14
+        - Категории ресурсов
+    post:
+      description: Требуется роль ADMIN.
+      operationId: CategoriesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryNameDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryDto"
+        "400":
+          description: ""
+        "401": *a11
+        "403": *a12
+        "409":
+          description: Категория с таким названием уже существует
+      security: *a13
+      summary: Создать категорию
+      tags: *a14
+  /api/categories/{id}:
+    patch:
+      description: Требуется роль ADMIN. Системную категорию переименовать нельзя.
+      operationId: CategoriesController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryNameDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryDto"
+        "400":
+          description: ""
+        "401": *a11
+        "403": *a12
+        "404":
+          description: ""
+        "409":
+          description: Дубликат названия или системная категория
+      security: *a13
+      summary: Переименовать категорию
+      tags: *a14
 info:
   title: Web Access Monitor API
   description: Серверный API мониторинга и ограничения доступа
@@ -849,3 +934,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DepartmentTransferDto"
+    CategoryDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        isSystem:
+          type: boolean
+      required:
+        - id
+        - name
+        - isSystem
+    CategoryNameDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Новости
+          description: Непустое название в одну строку
+      required:
+        - name

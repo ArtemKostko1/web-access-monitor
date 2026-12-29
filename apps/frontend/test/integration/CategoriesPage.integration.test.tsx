@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { MantineProvider } from '@mantine/core';
+import { configureStore } from '@reduxjs/toolkit';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { afterEach, expect, it, vi } from 'vitest';
+import { baseApi } from '../../src/api/base-api';
+import { CategoriesPage } from '../../src/pages/CategoriesPage/CategoriesPage';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+it('показывает категории и создаёт новую', async () => {
+  let items = [{ id: 1, name: 'Не определено', isSystem: true }];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'POST') {
+        const body = (await request.json()) as { name: string };
+        items = [...items, { id: 2, name: body.name, isSystem: false }];
+        return new Response(JSON.stringify(items[1]), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(items), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Не определено')).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Добавить категорию' }),
+  );
+  await userEvent.type(await screen.findByLabelText('Название'), 'Новости');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(await screen.findByText('Новости')).toBeInTheDocument();
+});
+it('сохраняет форму при конфликте и подтверждает закрытие', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      request.method === 'POST'
+        ? new Response('{}', {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        : new Response('[]', {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Добавить категорию' }),
+  );
+  await userEvent.type(await screen.findByLabelText('Название'), 'Новости');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(
+    await screen.findByText('Категория с таким названием уже существует'),
+  ).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    await screen.findByText('Выйти без сохранения изменений?'),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(screen.getByLabelText('Название')).toHaveValue('Новости');
+});
+it('позволяет отфильтровать системную категорию', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([
+            { id: 1, name: 'Не определено', isSystem: true },
+            { id: 2, name: 'Новости', isSystem: false },
+          ]),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Новости')).toBeInTheDocument();
+  await userEvent.selectOptions(
+    screen.getByLabelText('Тип категории'),
+    'system',
+  );
+  expect(screen.queryByText('Новости')).not.toBeInTheDocument();
+  expect(screen.getByText('Не определено')).toBeInTheDocument();
+});
