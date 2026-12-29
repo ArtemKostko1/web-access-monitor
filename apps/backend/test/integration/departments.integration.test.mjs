@@ -160,7 +160,26 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     ]);
     assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
     const created = results.find((result) => result.status === 201);
-    const other = await create('?????? уникальный отдел');
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: "INSERT INTO departments (name) VALUES (E'\\tLegacy Name\\t');",
+        stdio: 'pipe',
+      },
+    );
+    assert.equal((await create('legacy name')).status, 409);
+    const other = await create('Другой уникальный отдел');
     assert.equal(
       (
         await request(`/departments/${other.body.id}`, {

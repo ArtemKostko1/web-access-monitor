@@ -316,3 +316,55 @@ it('после входа открывает сотрудников без вк�
   ).not.toBeInTheDocument();
   expect(window.location.pathname).toBe('/employees');
 });
+
+it.each(['ADMIN', 'ANALYST', 'EMPLOYEE'])(
+  'ограничивает прямой переход к подразделениям после восстановления сессии для роли %s',
+  async (role) => {
+    window.history.replaceState(null, '', '/departments');
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const fetchMock = vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/refresh'))
+        return new Response(JSON.stringify({ accessToken: 'token' }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (path.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ role }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      if (path.endsWith('/departments'))
+        return new Response(JSON.stringify([{ id: 1, name: 'Разработка' }]), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    showApp();
+    if (role === 'EMPLOYEE') {
+      await screen.findByRole('heading', { name: 'Нет доступных разделов' });
+      expect(
+        screen.queryByRole('link', { name: 'Подразделения' }),
+      ).not.toBeInTheDocument();
+      expect(
+        fetchMock.mock.calls.some(([request]) =>
+          new URL(request.url).pathname.endsWith('/departments'),
+        ),
+      ).toBe(false);
+    } else {
+      expect(
+        await screen.findByRole('heading', { name: 'Подразделения' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('Разработка')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Подразделения' }),
+      ).toBeInTheDocument();
+    }
+  },
+);
