@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
+import { Notifications, notifications } from '@mantine/notifications';
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -56,7 +63,7 @@ it('показывает список и создаёт подразделени
   await userEvent.click(
     screen.getByRole('button', { name: 'Добавить подразделение' }),
   );
-  await userEvent.type(screen.getByLabelText('Название'), 'Маркетинг');
+  await userEvent.type(await screen.findByLabelText('Название'), 'Маркетинг');
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   expect(await screen.findByText('Маркетинг')).toBeInTheDocument();
 });
@@ -92,7 +99,7 @@ it('сохраняет введённое название при конфлик
   await userEvent.click(
     screen.getByRole('button', { name: 'Добавить подразделение' }),
   );
-  await userEvent.type(screen.getByLabelText('Название'), 'Отдел');
+  await userEvent.type(await screen.findByLabelText('Название'), 'Отдел');
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   expect(
     await screen.findByText('Подразделение с таким названием уже существует'),
@@ -173,8 +180,105 @@ it('ищет и переименовывает подразделение', asyn
   await userEvent.type(screen.getByLabelText('Поиск'), 'разраб');
   expect(screen.queryByText('Продажи')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Изменить' }));
-  await userEvent.clear(screen.getByLabelText('Название'));
+  await userEvent.clear(await screen.findByLabelText('Название'));
   await userEvent.type(screen.getByLabelText('Название'), 'Разработка ПО');
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   expect(await screen.findByText('Разработка ПО')).toBeInTheDocument();
+});
+
+it.each(['Отмена', 'крестик', 'фон', 'Escape'])(
+  'показывает подтверждение поверх изменённой формы при закрытии: %s',
+  async (method) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify([{ id: 1, name: 'Отдел' }]), {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
+    const store = configureStore({
+      reducer: { [baseApi.reducerPath]: baseApi.reducer },
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware().concat(baseApi.middleware),
+    });
+    render(
+      <Provider store={store}>
+        <MantineProvider>
+          <DepartmentsPage accessToken="token" role="ADMIN" />
+        </MantineProvider>
+      </Provider>,
+    );
+    await screen.findByText('Отдел');
+    await userEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    const input = await screen.findByLabelText('Название');
+    await userEvent.type(input, ' новый');
+    const form = screen.getByRole('dialog', { name: 'Изменить подразделение' });
+    if (method === 'Отмена')
+      await userEvent.click(
+        within(form).getByRole('button', { name: 'Отмена' }),
+      );
+    if (method === 'крестик')
+      await userEvent.click(
+        within(form).getByRole('button', { name: 'Закрыть' }),
+      );
+    if (method === 'фон') {
+      const overlay = form
+        .closest('.mantine-Modal-root')
+        ?.querySelector('.mantine-Modal-overlay');
+      if (!overlay) throw new Error('Overlay not found');
+      fireEvent.click(overlay);
+    }
+    if (method === 'Escape') await userEvent.keyboard('{Escape}');
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Несохранённые изменения',
+    });
+    await vi.waitFor(() => expect(confirmation).toBeVisible());
+    expect(form).toHaveAttribute('data-hidden', 'true');
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'Остаться' }),
+    );
+    expect(await screen.findByLabelText('Название')).toHaveValue('Отдел новый');
+    await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Несохранённые изменения' }),
+      ).getByRole('button', { name: 'Выйти' }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Изменить подразделение' }),
+      ).not.toBeInTheDocument(),
+    );
+  },
+);
+
+it('показывает уведомление при ошибке загрузки подразделений', async () => {
+  notifications.clean();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 503 })),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <Notifications />
+        <DepartmentsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(
+    await screen.findAllByText('Не удалось загрузить подразделения'),
+  ).not.toHaveLength(0);
+  await vi.waitFor(() =>
+    expect(
+      screen.getAllByText('Не удалось загрузить подразделения'),
+    ).toHaveLength(2),
+  );
 });

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  ActionIcon,
   Button,
   Group,
   Modal,
@@ -16,7 +17,9 @@ import {
   type Department,
 } from '../../api/departments-api';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
+import styles from './DepartmentsPage.module.css';
 
+/** Displays the department directory for the supplied session and role; administrators can create and rename entries. */
 export function DepartmentsPage({
   accessToken,
   role,
@@ -25,6 +28,14 @@ export function DepartmentsPage({
   role?: string;
 }) {
   const departments = useDepartmentsQuery(accessToken);
+  useEffect(() => {
+    if (departments.isError) {
+      notifications.show({
+        message: 'Не удалось загрузить подразделения',
+        color: 'red',
+      });
+    }
+  }, [departments.isError]);
   const [create, creating] = useCreateDepartmentMutation();
   const [update, updating] = useUpdateDepartmentMutation();
   const [search, setSearch] = useState('');
@@ -85,65 +96,93 @@ export function DepartmentsPage({
   };
   return (
     <>
-      <DataTable
-        title="Подразделения"
-        columns={[
-          {
-            key: 'name',
-            title: 'Название',
-            render: (item: Department) => item.name,
-            onSort: () => setSort(sort === 'asc' ? 'desc' : 'asc'),
-            sortDirection: sort,
-          },
-        ]}
-        records={filtered.slice((currentPage - 1) * 20, currentPage * 20)}
-        recordKey={(item) => item.id}
-        headerAction={
-          role === 'ADMIN' && (
-            <Button onClick={() => open(null)}>Добавить подразделение</Button>
-          )
-        }
-        tools={
-          <>
-            <TextInput
-              label="Поиск"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.currentTarget.value);
-                setPage(1);
-              }}
-            />
-            {departments.isLoading && <Text>Загрузка…</Text>}
-            {departments.isError && (
-              <Text role="alert">Не удалось загрузить подразделения</Text>
-            )}
-          </>
-        }
-        actions={
-          role === 'ADMIN'
-            ? (item) => (
-                <Button variant="subtle" onClick={() => open(item)}>
-                  Изменить
-                </Button>
-              )
-            : undefined
-        }
-        footer={
-          <Group justify="flex-end">
-            <Text>Всего: {filtered.length}</Text>
-            <Pagination total={pages} value={currentPage} onChange={setPage} />
-          </Group>
-        }
-      />
-      {editing !== undefined && (
+      <div
+        className={`${styles.table} ${role === 'ADMIN' ? styles.withActions : ''}`}
+      >
+        <DataTable
+          title="Подразделения"
+          columns={[
+            {
+              key: 'name',
+              title: 'Название',
+              render: (item: Department) => item.name,
+              onSort: () => setSort(sort === 'asc' ? 'desc' : 'asc'),
+              sortDirection: sort,
+            },
+          ]}
+          records={filtered.slice((currentPage - 1) * 20, currentPage * 20)}
+          recordKey={(item) => item.id}
+          headerAction={
+            role === 'ADMIN' && (
+              <Button onClick={() => open(null)}>Добавить подразделение</Button>
+            )
+          }
+          tools={
+            <>
+              <TextInput
+                label="Поиск"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.currentTarget.value);
+                  setPage(1);
+                }}
+              />
+              {departments.isLoading && <Text>Загрузка…</Text>}
+              {departments.isError && (
+                <Text role="alert">Не удалось загрузить подразделения</Text>
+              )}
+            </>
+          }
+          actions={
+            role === 'ADMIN'
+              ? (item) => (
+                  <ActionIcon
+                    variant="subtle"
+                    aria-label="Изменить"
+                    title="Изменить"
+                    onClick={() => open(item)}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                    </svg>
+                  </ActionIcon>
+                )
+              : undefined
+          }
+          footer={
+            <Group justify="flex-end">
+              <Text>Всего: {filtered.length}</Text>
+              <Pagination
+                total={pages}
+                value={currentPage}
+                onChange={setPage}
+              />
+            </Group>
+          }
+        />
+      </div>
+      <Modal.Stack>
         <Modal
-          opened
+          stackId="department-form"
+          opened={editing !== undefined}
           onClose={close}
           title={editing ? 'Изменить подразделение' : 'Новое подразделение'}
           centered
           closeOnClickOutside={!loading}
           closeOnEscape={!loading}
           withCloseButton={!loading}
+          closeButtonProps={{ 'aria-label': 'Закрыть' }}
         >
           <form
             onSubmit={(event) => {
@@ -172,28 +211,29 @@ export function DepartmentsPage({
             </Stack>
           </form>
         </Modal>
-      )}
-      <Modal
-        opened={confirm}
-        onClose={() => setConfirm(false)}
-        title="Несохранённые изменения"
-        centered
-      >
-        <Text>Выйти без сохранения изменений?</Text>
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setConfirm(false)}>
-            Остаться
-          </Button>
-          <Button
-            onClick={() => {
-              setConfirm(false);
-              setEditing(undefined);
-            }}
-          >
-            Выйти
-          </Button>
-        </Group>
-      </Modal>
+        <Modal
+          stackId="discard-confirmation"
+          opened={confirm}
+          onClose={() => setConfirm(false)}
+          title="Несохранённые изменения"
+          centered
+        >
+          <Text>Выйти без сохранения изменений?</Text>
+          <Group justify="flex-end" mt="md">
+            <Button variant="default" onClick={() => setConfirm(false)}>
+              Остаться
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirm(false);
+                setEditing(undefined);
+              }}
+            >
+              Выйти
+            </Button>
+          </Group>
+        </Modal>
+      </Modal.Stack>
     </>
   );
 }

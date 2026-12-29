@@ -412,6 +412,28 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       ).status,
       403,
     );
+    for (const restrictedToken of [analyst, employee]) {
+      assert.equal(
+        (
+          await request('/departments', {
+            method: 'POST',
+            token: restrictedToken,
+            body: { name: 'Недопустимый отдел' },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request('/departments/1', {
+            method: 'PATCH',
+            token: restrictedToken,
+            body: { name: 'Недопустимое название' },
+          })
+        ).status,
+        403,
+      );
+    }
     const roles = await request('/roles', { token: analyst });
     assert.equal(roles.status, 200);
     assert.deepEqual(
