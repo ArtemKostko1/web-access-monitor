@@ -134,3 +134,44 @@ it('позволяет отфильтровать системную катег�
   expect(screen.queryByText('Новости')).not.toBeInTheDocument();
   expect(screen.getByText('Не определено')).toBeInTheDocument();
 });
+it('показывает пустой список без уведомления об ошибке и размещает фильтры вместе', async () => {
+  const { notifications } = await import('@mantine/notifications');
+  const show = vi.spyOn(notifications, 'show');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response('[]', { headers: { 'Content-Type': 'application/json' } }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Всего: 0')).toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(
+      Object.values(store.getState().api.queries).some(
+        (entry) => entry?.status === 'fulfilled',
+      ),
+    ).toBe(true),
+  );
+  expect(show).not.toHaveBeenCalled();
+  expect(
+    screen.getByLabelText('Поиск').closest('[data-category-filters]'),
+  ).toBe(
+    screen.getByLabelText('Тип категории').closest('[data-category-filters]'),
+  );
+  expect(
+    screen.getByLabelText('Поиск').closest('[data-category-filters]'),
+  ).not.toBeNull();
+  show.mockRestore();
+});

@@ -1,14 +1,7 @@
 import { useState } from 'react';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
-import {
-  ActionIcon,
-  Button,
-  Group,
-  Select,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Button, Group, Select, Text, TextInput } from '@mantine/core';
 import {
   useEmployeesQuery,
   type Employee,
@@ -20,6 +13,7 @@ import {
   DataTable,
   type TableColumn,
 } from '../../components/ui/DataTable/DataTable';
+import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 
@@ -202,47 +196,12 @@ export function EmployeesPage({
           </>
         }
         footer={
-          <Group justify="flex-end">
-            <ActionIcon
-              aria-label="Назад"
-              variant="default"
-              disabled={query.page <= 1}
-              onClick={() => setQuery((q) => ({ ...q, page: q.page - 1 }))}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </ActionIcon>
-            <Text>
-              Страница {query.page} из {pages}. Всего: {data?.total ?? 0}
-            </Text>
-            <ActionIcon
-              aria-label="Вперёд"
-              variant="default"
-              disabled={query.page >= pages}
-              onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </ActionIcon>
-          </Group>
+          <TablePagination
+            total={data?.total ?? 0}
+            pages={pages}
+            page={query.page}
+            onChange={(page) => setQuery((q) => ({ ...q, page }))}
+          />
         }
       />
     </div>

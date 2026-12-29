@@ -2,11 +2,7 @@
 import {
   ActionIcon,
   Button,
-  Group,
-  Modal,
   NativeSelect,
-  Pagination,
-  Stack,
   Text,
   TextInput,
 } from '@mantine/core';
@@ -17,9 +13,13 @@ import {
   useUpdateCategoryMutation,
   type Category,
 } from '../../api/categories-api';
+import { useDirectoryList } from '../../hooks/useDirectoryList';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
+import { DirectoryNameForm } from '../../components/ui/DirectoryNameForm/DirectoryNameForm';
+import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './CategoriesPage.module.css';
 
+/** Displays categories to authorized roles and exposes editing to administrators. */
 export function CategoriesPage({
   accessToken,
   role,
@@ -28,19 +28,6 @@ export function CategoriesPage({
   role?: string;
 }) {
   const categories = useCategoriesQuery(accessToken);
-  const [create, creating] = useCreateCategoryMutation();
-  const [update, updating] = useUpdateCategoryMutation();
-  const [search, setSearch] = useState('');
-  const [categoryType, setCategoryType] = useState('all');
-  const [sort, setSort] = useState<'asc' | 'desc'>('asc');
-  const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Category | null | undefined>(
-    undefined,
-  );
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState(false);
-  const loading = creating.isLoading || updating.isLoading;
   useEffect(() => {
     if (categories.isError)
       notifications.show({
@@ -48,56 +35,17 @@ export function CategoriesPage({
         color: 'red',
       });
   }, [categories.isError]);
-  const close = () => {
-    if (loading) return;
-    if (name !== (editing?.name ?? '')) setConfirm(true);
-    else setEditing(undefined);
-  };
-  const open = (item: Category | null) => {
-    setEditing(item);
-    setName(item?.name ?? '');
-    setError('');
-  };
-  const submit = async () => {
-    if (!name.trim()) {
-      setError('Обязательное поле');
-      return;
-    }
-    try {
-      if (editing) await update({ accessToken, id: editing.id, name }).unwrap();
-      else await create({ accessToken, name }).unwrap();
-      setEditing(undefined);
-      notifications.show({
-        message: editing ? 'Категория изменена' : 'Категория создана',
-        color: 'green',
-      });
-    } catch (failure) {
-      const conflict =
-        typeof failure === 'object' &&
-        failure !== null &&
-        'status' in failure &&
-        failure.status === 409;
-      const message = conflict
-        ? 'Категория с таким названием уже существует'
-        : 'Не удалось сохранить категорию';
-      setError(message);
-      notifications.show({ message, color: 'red' });
-    }
-  };
-  const filtered = (categories.data ?? [])
-    .filter(
-      (item) =>
-        categoryType === 'all' || (categoryType === 'system') === item.isSystem,
-    )
-    .filter((item) =>
-      item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
-    )
-    .slice()
-    .sort(
-      (a, b) => a.name.localeCompare(b.name, 'ru') * (sort === 'asc' ? 1 : -1),
-    );
-  const pages = Math.max(1, Math.ceil(filtered.length / 20));
-  const currentPage = Math.min(page, pages);
+  const [create] = useCreateCategoryMutation();
+  const [update] = useUpdateCategoryMutation();
+  const [categoryType, setCategoryType] = useState('all');
+  const [editing, setEditing] = useState<Category | null | undefined>(
+    undefined,
+  );
+  const list = useDirectoryList(
+    categories.data ?? [],
+    (item) =>
+      categoryType === 'all' || (categoryType === 'system') === item.isSystem,
+  );
   return (
     <>
       <div
@@ -110,40 +58,43 @@ export function CategoriesPage({
               key: 'name',
               title: 'Название',
               render: (item: Category) => item.name,
-              onSort: () => setSort(sort === 'asc' ? 'desc' : 'asc'),
-              sortDirection: sort,
+              onSort: list.toggleSort,
+              sortDirection: list.sort,
             },
           ]}
-          records={filtered.slice((currentPage - 1) * 20, currentPage * 20)}
+          records={list.records}
           recordKey={(item) => item.id}
           headerAction={
             role === 'ADMIN' && (
-              <Button onClick={() => open(null)}>Добавить категорию</Button>
+              <Button onClick={() => setEditing(null)}>
+                Добавить категорию
+              </Button>
             )
           }
           tools={
             <>
-              <TextInput
-                label="Поиск"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.currentTarget.value);
-                  setPage(1);
-                }}
-              />
-              <NativeSelect
-                label="Тип категории"
-                value={categoryType}
-                onChange={(event) => {
-                  setCategoryType(event.currentTarget.value);
-                  setPage(1);
-                }}
-                data={[
-                  { value: 'all', label: 'Все' },
-                  { value: 'system', label: 'Системная' },
-                  { value: 'ordinary', label: 'Обычные' },
-                ]}
-              />
+              <div className={styles.filters} data-category-filters>
+                <TextInput
+                  label="Поиск"
+                  value={list.search}
+                  onChange={(e) => {
+                    list.setSearch(e.currentTarget.value);
+                  }}
+                />
+                <NativeSelect
+                  label="Тип категории"
+                  value={categoryType}
+                  onChange={(event) => {
+                    setCategoryType(event.currentTarget.value);
+                    list.setPage(1);
+                  }}
+                  data={[
+                    { value: 'all', label: 'Все' },
+                    { value: 'system', label: 'Системная' },
+                    { value: 'ordinary', label: 'Обычные' },
+                  ]}
+                />
+              </div>
               {categories.isLoading && <Text>Загрузка…</Text>}
               {categories.isError && (
                 <Text role="alert">Не удалось загрузить категории</Text>
@@ -158,7 +109,7 @@ export function CategoriesPage({
                       variant="subtle"
                       aria-label="Изменить"
                       title="Изменить"
-                      onClick={() => open(item)}
+                      onClick={() => setEditing(item)}
                     >
                       ✎
                     </ActionIcon>
@@ -166,80 +117,30 @@ export function CategoriesPage({
               : undefined
           }
           footer={
-            <Group justify="flex-end">
-              <Text>Всего: {filtered.length}</Text>
-              <Pagination
-                total={pages}
-                value={currentPage}
-                onChange={setPage}
-              />
-            </Group>
+            <TablePagination
+              total={list.total}
+              pages={list.pages}
+              page={list.currentPage}
+              onChange={list.setPage}
+            />
           }
         />
       </div>
-      <Modal.Stack>
-        <Modal
-          stackId="category-form"
-          opened={editing !== undefined}
-          onClose={close}
+      {editing !== undefined && (
+        <DirectoryNameForm
+          initialName={editing?.name ?? ''}
           title={editing ? 'Изменить категорию' : 'Новая категория'}
-          centered
-          closeOnClickOutside={!loading}
-          closeOnEscape={!loading}
-          withCloseButton={!loading}
-          closeButtonProps={{ 'aria-label': 'Закрыть' }}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <Stack>
-              <TextInput
-                label="Название"
-                value={name}
-                onChange={(event) => {
-                  setName(event.currentTarget.value);
-                  setError('');
-                }}
-                error={error}
-              />
-              <Group justify="flex-end">
-                <Button variant="default" onClick={close} disabled={loading}>
-                  Отмена
-                </Button>
-                <Button type="submit" loading={loading}>
-                  Сохранить
-                </Button>
-              </Group>
-            </Stack>
-          </form>
-        </Modal>
-        <Modal
-          stackId="discard-confirmation"
-          opened={confirm}
-          onClose={() => setConfirm(false)}
-          title="Несохранённые изменения"
-          centered
-        >
-          <Text>Выйти без сохранения изменений?</Text>
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={() => setConfirm(false)}>
-              Остаться
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirm(false);
-                setEditing(undefined);
-              }}
-            >
-              Выйти
-            </Button>
-          </Group>
-        </Modal>
-      </Modal.Stack>
+          successMessage={editing ? 'Категория изменена' : 'Категория создана'}
+          conflictMessage={'Категория с таким названием уже существует'}
+          failureMessage={'Не удалось сохранить категорию'}
+          save={(name) =>
+            editing
+              ? update({ accessToken, id: editing.id, name }).unwrap()
+              : create({ accessToken, name }).unwrap()
+          }
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </>
   );
 }
-

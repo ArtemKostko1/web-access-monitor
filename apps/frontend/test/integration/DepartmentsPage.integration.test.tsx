@@ -571,3 +571,35 @@ it('сохраняет окно после потери ответа и обно
   ).not.toBeInTheDocument();
   window.removeEventListener('app:server-unavailable', unavailable);
 });
+it('пустой список подразделений не сообщает об ошибке загрузки', async () => {
+  const show = vi.spyOn(notifications, 'show');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response('[]', { headers: { 'Content-Type': 'application/json' } }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DepartmentsPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await vi.waitFor(() =>
+    expect(
+      Object.values(store.getState().api.queries).some(
+        (entry) => entry?.status === 'fulfilled',
+      ),
+    ).toBe(true),
+  );
+  expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+  expect(show).not.toHaveBeenCalled();
+  show.mockRestore();
+});

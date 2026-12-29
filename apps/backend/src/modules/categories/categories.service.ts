@@ -8,6 +8,7 @@ import { DatabaseService } from '../prisma/database.service.js';
 @Injectable()
 export class CategoriesService {
   constructor(private readonly db: DatabaseService) {}
+  /** Returns active categories, including the system category, ordered by identifier. */
   list() {
     return this.db.resourceCategory.findMany({
       where: { deletedAt: null },
@@ -15,6 +16,7 @@ export class CategoriesService {
       orderBy: { id: 'asc' },
     });
   }
+  /** Creates a category with a trimmed name; duplicate active names cause a conflict. */
   async create(name: string) {
     try {
       return await this.db.resourceCategory.create({
@@ -25,6 +27,7 @@ export class CategoriesService {
       this.handleError(error);
     }
   }
+  /** Renames an active ordinary category; rejects missing or system categories and duplicate names. */
   async update(id: number, name: string) {
     try {
       const result = await this.db.resourceCategory.updateMany({

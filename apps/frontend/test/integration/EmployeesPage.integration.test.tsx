@@ -129,13 +129,8 @@ it('передаёт пагинацию, сортировку и фильтры 
   );
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup();
-  const previous = screen.getByRole('button', { name: 'Назад' });
-  const next = await screen.findByRole('button', { name: 'Вперёд' });
-  expect(previous.querySelector('svg')).toBeInTheDocument();
-  expect(next.querySelector('svg')).toBeInTheDocument();
-  expect(previous).toHaveTextContent('');
-  expect(next).toHaveTextContent('');
-  await user.click(next);
+  const pageTwo = await screen.findByRole('button', { name: '2' });
+  await user.click(pageTwo);
   await vi.waitFor(() =>
     expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
   );
@@ -293,4 +288,41 @@ it('сохраняет страницу и фильтры при обновле�
     }),
   );
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
+});
+it('пустая таблица сотрудников не сообщает об ошибке загрузки', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (request: Request) =>
+        new Response(
+          JSON.stringify(
+            new URL(request.url).pathname.endsWith('/users')
+              ? { items: [], total: 0, page: 1, pageSize: 20 }
+              : [],
+          ),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await vi.waitFor(() =>
+    expect(
+      Object.values(store.getState().api.queries).filter(
+        (entry) => entry?.status === 'fulfilled',
+      ),
+    ).toHaveLength(3),
+  );
+  expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
