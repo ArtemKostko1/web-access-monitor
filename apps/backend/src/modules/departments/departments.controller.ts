@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   Body,
   Controller,
@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -26,7 +27,12 @@ import {
 } from '@nestjs/swagger';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { Roles } from '../auth/guards/auth.guard.js';
-import { DepartmentDto, DepartmentNameDto } from './dto/department.dto.js';
+import {
+  DepartmentDto,
+  DepartmentNameDto,
+  DepartmentEmployeeDto,
+  DeleteDepartmentDto,
+} from './dto/department.dto.js';
 import { DepartmentsService } from './departments.service.js';
 
 @ApiTags('Подразделения')
@@ -86,10 +92,22 @@ export class DepartmentsController {
     return this.departments.update(id, dto.name);
   }
 
+  @Get(':id/employees')
+  @ApiOperation({
+    summary: 'Получить действующих сотрудников подразделения',
+    description: 'Требуется роль ADMIN.',
+  })
+  @ApiOkResponse({ type: DepartmentEmployeeDto, isArray: true })
+  @ApiNotFoundResponse()
+  employees(@Param('id', ParseIntPipe) id: number) {
+    this.validateId(id);
+    return this.departments.employees(id);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({
-    summary: 'Мягко удалить подразделение без сотрудников',
+    summary: 'Удалить подразделение с переводом сотрудников',
     description: 'Требуется роль ADMIN.',
   })
   @ApiParam({
@@ -99,10 +117,17 @@ export class DepartmentsController {
   @ApiNoContentResponse()
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
-  @ApiConflictResponse({ description: 'В подразделении есть сотрудники' })
-  delete(@Param('id', ParseIntPipe) id: number) {
+  @ApiConflictResponse({
+    description:
+      'Состав подразделения изменился или целевое подразделение недоступно',
+  })
+  delete(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: DeleteDepartmentDto,
+    @Req() request: { user: { id: number } },
+  ) {
     this.validateId(id);
-    return this.departments.delete(id);
+    return this.departments.delete(id, dto?.transfers ?? [], request.user.id);
   }
 
   private validateId(id: number) {

@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
@@ -109,7 +109,9 @@ it('сохраняет введённое название при конфлик
   expect(
     await screen.findByText('Выйти без сохранения изменений?'),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Остаться' }),
+  );
   expect(screen.getByLabelText('Название')).toHaveValue('Отдел');
 });
 
@@ -281,4 +283,161 @@ it('показывает уведомление при ошибке загруз
       screen.getAllByText('Не удалось загрузить подразделения'),
     ).toHaveLength(2),
   );
+});
+
+it('распределяет сотрудников и удаляет подразделение после подтверждения', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  let items = [
+    { id: 1, name: 'Исходный' },
+    { id: 2, name: 'Целевой' },
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'DELETE') {
+        expect(await request.json()).toEqual({
+          transfers: [{ employeeId: 7, departmentId: 2 }],
+        });
+        items = items.slice(1);
+        return new Response(null, { status: 204 });
+      }
+      if (request.url.includes('/departments/1/employees'))
+        return new Response(
+          JSON.stringify([
+            { id: 7, fullName: 'Иван', username: 'ivan', blocked: true },
+          ]),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      return new Response(JSON.stringify(items), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DepartmentsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findByText('Исходный');
+  await userEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
+  expect(
+    await screen.findByRole('checkbox', { name: /Иван/ }),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox', { name: /Иван/ }));
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Целевое подразделение' }),
+    '2',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  expect(
+    screen.getByRole('button', { name: 'Удалить подразделение' }),
+  ).toBeEnabled();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Удалить подразделение' }),
+  );
+  await vi.waitFor(() =>
+    expect(screen.queryByText('Исходный')).not.toBeInTheDocument(),
+  );
+});
+
+it('сохраняет распределение при конфликте состава и позволяет повторить сохранение', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const departments = [
+    { id: 1, name: 'Исходный' },
+    { id: 2, name: 'Целевой' },
+  ];
+  let employees = [
+    { id: 7, fullName: 'Иван', username: 'ivan', blocked: false },
+  ];
+  let attempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'DELETE') {
+        attempts++;
+        if (attempts === 1) {
+          employees = [
+            ...employees,
+            { id: 8, fullName: 'Анна', username: 'anna', blocked: true },
+          ];
+          return new Response(JSON.stringify({ message: 'Состав изменился' }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        expect(await request.json()).toEqual({
+          transfers: [
+            { employeeId: 7, departmentId: 2 },
+            { employeeId: 8, departmentId: 2 },
+          ],
+        });
+        return new Response(null, { status: 204 });
+      }
+      return new Response(
+        JSON.stringify(
+          request.url.includes('/employees') ? employees : departments,
+        ),
+        { headers: { 'Content-Type': 'application/json' } },
+      );
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DepartmentsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findByText('Исходный');
+  await userEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Иван/ }));
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Целевое подразделение' }),
+    '2',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Остаться' }),
+  );
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Удалить подразделение' }),
+  );
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Анна/ }));
+  expect(screen.getByText(/Иван.*Целевой/)).toBeInTheDocument();
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Целевое подразделение' }),
+    '2',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Перевести' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Удалить подразделение' }),
+  );
+  await vi.waitFor(() => expect(attempts).toBe(2));
 });

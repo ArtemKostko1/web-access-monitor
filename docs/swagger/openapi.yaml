@@ -450,6 +450,12 @@ paths:
             type: integer
             minimum: 1
             maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteDepartmentDto"
       responses:
         "204":
           description: ""
@@ -460,9 +466,35 @@ paths:
         "404":
           description: ""
         "409":
-          description: В подразделении есть сотрудники
+          description: Состав подразделения изменился или целевое подразделение недоступно
       security: *a9
-      summary: Мягко удалить подразделение без сотрудников
+      summary: Удалить подразделение с переводом сотрудников
+      tags: *a10
+  /api/departments/{id}/employees:
+    get:
+      description: Требуется роль ADMIN.
+      operationId: DepartmentsController_employees
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentEmployeeDto"
+        "401": *a7
+        "403": *a8
+        "404":
+          description: ""
+      security: *a9
+      summary: Получить действующих сотрудников подразделения
       tags: *a10
 info:
   title: Web Access Monitor API
@@ -667,3 +699,40 @@ components:
           description: Непустое название в одну строку
       required:
         - name
+    DepartmentEmployeeDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        fullName:
+          type: string
+        username:
+          type: string
+        blocked:
+          type: boolean
+      required:
+        - id
+        - fullName
+        - username
+        - blocked
+    DepartmentTransferDto:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        departmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - employeeId
+        - departmentId
+    DeleteDepartmentDto:
+      type: object
+      properties:
+        transfers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepartmentTransferDto"
