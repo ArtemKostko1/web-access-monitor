@@ -4,6 +4,37 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { databaseUrl } from '../../common/config/environment.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
 
+const recoveryAttempts = 30;
+const recoveryRetryDelayMs = 1000;
+
+function isRecovering(error: unknown): boolean {
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !('code' in error) ||
+    error.code !== 'P2010' ||
+    !('meta' in error)
+  )
+    return false;
+  const meta = error.meta;
+  if (
+    typeof meta !== 'object' ||
+    meta === null ||
+    !('driverAdapterError' in meta)
+  )
+    return false;
+  const adapter = meta.driverAdapterError;
+  if (typeof adapter !== 'object' || adapter === null || !('cause' in adapter))
+    return false;
+  const cause = adapter.cause;
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'originalCode' in cause &&
+    cause.originalCode === '57P03'
+  );
+}
+
 @Injectable()
 export class DatabaseService
   extends PrismaClient
@@ -20,10 +51,25 @@ export class DatabaseService
     });
   }
 
+  /** Connects at startup, briefly retrying while PostgreSQL is recovering. */
   async onModuleInit(): Promise<void> {
     try {
-      await this.$connect();
-      await this.$queryRaw`SELECT 1`;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.$connect();
+          await this.$queryRaw`SELECT 1`;
+          break;
+        } catch (error) {
+          if (!isRecovering(error) || attempt >= recoveryAttempts) throw error;
+          if (attempt === 1)
+            this.logger.warn(
+              'PostgreSQL is recovering; waiting for it to become available',
+            );
+          await new Promise((resolve) =>
+            setTimeout(resolve, recoveryRetryDelayMs),
+          );
+        }
+      }
       this.logger.log('Connected to PostgreSQL');
     } catch (error) {
       await this.$disconnect();
@@ -31,6 +77,7 @@ export class DatabaseService
     }
   }
 
+  /** Releases database connections during shutdown. */
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
   }
