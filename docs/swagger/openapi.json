@@ -372,6 +372,15 @@
             }
           },
           {
+            "name": "usernameExact",
+            "required": false,
+            "in": "query",
+            "description": "Точное совпадение логина с учётом регистра",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "departmentId",
             "required": false,
             "in": "query",

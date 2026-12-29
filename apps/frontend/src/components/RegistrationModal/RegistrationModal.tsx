@@ -12,6 +12,7 @@ import { useCreateEmployeeMutation, type Role } from '../../api/employees-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { useRolesQuery } from '../../api/roles-api';
 
+/** Opens the registration form; onSuccess receives the username after the account is created. */
 export function RegistrationModal({
   accessToken,
   onClose,
@@ -142,6 +143,11 @@ export function RegistrationModal({
                 : errors.departmentId
             }
           />
+          {departments.isError && (
+            <Button variant="subtle" onClick={() => void departments.refetch()}>
+              Повторить загрузку подразделений
+            </Button>
+          )}
           <Select
             label="Роль"
             data={(roles.data ?? []).map((x) => ({
@@ -153,6 +159,11 @@ export function RegistrationModal({
             disabled={roles.isLoading || roles.isError}
             error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
           />
+          {roles.isError && (
+            <Button variant="subtle" onClick={() => void roles.refetch()}>
+              Повторить загрузку ролей
+            </Button>
+          )}
           {serverError && (
             <Text role="alert" c="red">
               {serverError}

@@ -299,6 +299,28 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       (await request('/users?username=alpha', { token })).body.total,
       1,
     );
+    const exact = await request('/users?usernameExact=alpha', { token });
+    assert.equal(exact.status, 200);
+    assert.deepEqual(
+      exact.body.items.map((user) => user.username),
+      ['alpha'],
+    );
+    const noPartial = await request('/users?usernameExact=alp', { token });
+    assert.equal(noPartial.body.total, 0);
+    assert.equal(
+      (await request('/users?username=alp', { token })).body.total,
+      1,
+    );
+    assert.equal(
+      (await request('/users?username=ALP&usernameExact=alpha', { token })).body
+        .total,
+      1,
+    );
+    assert.equal(
+      (await request('/users?username=alp&usernameExact=ALPHA', { token })).body
+        .total,
+      0,
+    );
     assert.equal(
       (await request('/users?blocked=invalid', { token })).status,
       400,

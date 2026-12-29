@@ -86,7 +86,7 @@ export function EmployeesPage({
           accessToken={accessToken}
           onClose={() => setRegistering(false)}
           onSuccess={(username) => {
-            setQuery({ page: 1, pageSize: 20, username });
+            setQuery({ page: 1, pageSize: 20, usernameExact: username });
             setRegistering(false);
             setCreated(true);
           }}
@@ -120,9 +120,12 @@ export function EmployeesPage({
               />
               <TextInput
                 label="Логин"
-                value={query.username ?? ''}
+                value={query.usernameExact ?? query.username ?? ''}
                 onChange={(e) =>
-                  change({ username: e.currentTarget.value || undefined })
+                  change({
+                    username: e.currentTarget.value || undefined,
+                    usernameExact: undefined,
+                  })
                 }
               />
               <Select
@@ -148,6 +151,14 @@ export function EmployeesPage({
                     : undefined
                 }
               />
+              {departments.isError && (
+                <Button
+                  variant="subtle"
+                  onClick={() => void departments.refetch()}
+                >
+                  Повторить загрузку подразделений
+                </Button>
+              )}
               <Select
                 label="Роль"
                 clearable
@@ -162,6 +173,11 @@ export function EmployeesPage({
                   change({ role: (v as Role | null) ?? undefined })
                 }
               />
+              {roles.isError && (
+                <Button variant="subtle" onClick={() => void roles.refetch()}>
+                  Повторить загрузку ролей
+                </Button>
+              )}
               <Select
                 label="Состояние"
                 clearable

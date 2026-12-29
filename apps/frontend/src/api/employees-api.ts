@@ -18,6 +18,7 @@ export interface EmployeeQuery {
   pageSize: number;
   fullName?: string;
   username?: string;
+  usernameExact?: string;
   departmentId?: number;
   role?: Role;
   blocked?: boolean;

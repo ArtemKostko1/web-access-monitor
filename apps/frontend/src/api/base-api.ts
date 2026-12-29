@@ -19,6 +19,8 @@ export const baseApi = createApi({
     if (
       api.endpoint !== 'login' &&
       api.endpoint !== 'createEmployee' &&
+      api.endpoint !== 'departments' &&
+      api.endpoint !== 'roles' &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||
         result.error.status === 'TIMEOUT_ERROR')

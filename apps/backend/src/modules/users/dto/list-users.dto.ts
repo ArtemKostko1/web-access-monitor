@@ -34,6 +34,12 @@ export class ListUsersQuery {
   pageSize = 20;
   @ApiPropertyOptional() @IsOptional() @IsString() fullName?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() username?: string;
+  @ApiPropertyOptional({
+    description: 'Точное совпадение логина с учётом регистра',
+  })
+  @IsOptional()
+  @IsString()
+  usernameExact?: string;
   @ApiPropertyOptional({ minimum: 1 })
   @IsOptional()
   @Type(() => Number)
