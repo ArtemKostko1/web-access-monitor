@@ -44,6 +44,13 @@ it('администратор открывает форму и видит ош�
       </MantineProvider>
     </Provider>,
   );
+  const header = screen
+    .getByRole('heading', { name: 'Сотрудники' })
+    .closest('header');
+  expect(header).not.toBeNull();
+  expect(
+    within(header!).getByRole('button', { name: 'Добавить сотрудника' }),
+  ).toBeInTheDocument();
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Добавить сотрудника' }));
   const dialog = screen.getByRole('dialog');

@@ -97,18 +97,20 @@ export function EmployeesPage({
         columns={columns}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
+        headerAction={
+          role === 'ADMIN' && (
+            <Button
+              onClick={() => {
+                setCreated(false);
+                setRegistering(true);
+              }}
+            >
+              Добавить сотрудника
+            </Button>
+          )
+        }
         tools={
           <>
-            {role === 'ADMIN' && (
-              <Button
-                onClick={() => {
-                  setCreated(false);
-                  setRegistering(true);
-                }}
-              >
-                Добавить сотрудника
-              </Button>
-            )}
             {created && <Text role="status">Сотрудник создан</Text>}
             <Group align="end" className={styles.filters}>
               <TextInput

@@ -100,6 +100,7 @@ export function RegistrationModal({
   };
   return (
     <Modal
+      centered
       opened
       onClose={onClose}
       title="Новый сотрудник"

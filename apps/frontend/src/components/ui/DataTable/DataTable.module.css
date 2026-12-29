@@ -5,6 +5,12 @@
   height: 100%;
   gap: 1rem;
 }
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
 .container h1 {
   margin: 0;
 }
