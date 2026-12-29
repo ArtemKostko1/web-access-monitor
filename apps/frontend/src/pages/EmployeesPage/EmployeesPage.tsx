@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
-import { ActionIcon, Group, Select, Text, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Group,
+  Select,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import {
   useEmployeesQuery,
   type Employee,
@@ -14,8 +21,17 @@ import {
   type TableColumn,
 } from '../../components/ui/DataTable/DataTable';
 import styles from './EmployeesPage.module.css';
+import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 
-export function EmployeesPage({ accessToken }: { accessToken: string }) {
+export function EmployeesPage({
+  accessToken,
+  role,
+}: {
+  accessToken: string;
+  role?: string;
+}) {
+  const [registering, setRegistering] = useState(false);
+  const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: 20,
@@ -65,6 +81,17 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
   return (
     <div className={styles.page}>
+      {registering && role === 'ADMIN' && (
+        <RegistrationModal
+          accessToken={accessToken}
+          onClose={() => setRegistering(false)}
+          onSuccess={(username) => {
+            setQuery({ page: 1, pageSize: 20, username });
+            setRegistering(false);
+            setCreated(true);
+          }}
+        />
+      )}
       <DataTable
         title="Сотрудники"
         columns={columns}
@@ -72,6 +99,17 @@ export function EmployeesPage({ accessToken }: { accessToken: string }) {
         recordKey={(x) => x.id}
         tools={
           <>
+            {role === 'ADMIN' && (
+              <Button
+                onClick={() => {
+                  setCreated(false);
+                  setRegistering(true);
+                }}
+              >
+                Добавить сотрудника
+              </Button>
+            )}
+            {created && <Text role="status">Сотрудник создан</Text>}
             <Group align="end" className={styles.filters}>
               <TextInput
                 label="ФИО"

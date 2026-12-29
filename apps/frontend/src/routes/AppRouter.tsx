@@ -155,7 +155,7 @@ export function AppRouter({
             element={
               roleStatus ??
               (showEmployees && accessToken ? (
-                <EmployeesPage accessToken={accessToken} />
+                <EmployeesPage accessToken={accessToken} role={role} />
               ) : (
                 <Navigate to={paths.root} replace />
               ))

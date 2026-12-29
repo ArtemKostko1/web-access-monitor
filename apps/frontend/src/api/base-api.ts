@@ -25,5 +25,6 @@ export const baseApi = createApi({
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;
   },
+  tagTypes: ['Employees'],
   endpoints: () => ({}),
 });

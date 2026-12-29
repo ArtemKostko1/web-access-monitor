@@ -30,18 +30,43 @@ export interface EmployeesPageResult {
   page: number;
   pageSize: number;
 }
+export interface CreateEmployee {
+  fullName: string;
+  username: string;
+  departmentId: number;
+  role: Role;
+}
 const employeesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     employees: builder.query<
       EmployeesPageResult,
       { params: EmployeeQuery; accessToken: string }
     >({
+      providesTags: ['Employees'],
       query: ({ params, accessToken }) => ({
         url: 'users',
         params,
         headers: { Authorization: `Bearer ${accessToken}` },
       }),
     }),
+    createEmployee: builder.mutation<
+      {
+        id: number;
+        fullName: string;
+        username: string;
+        role: Role;
+        blocked: boolean;
+      },
+      CreateEmployee & { accessToken: string }
+    >({
+      query: ({ accessToken, ...body }) => ({
+        url: 'users',
+        method: 'POST',
+        body,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (result) => (result ? ['Employees'] : []),
+    }),
   }),
 });
-export const { useEmployeesQuery } = employeesApi;
+export const { useEmployeesQuery, useCreateEmployeeMutation } = employeesApi;
