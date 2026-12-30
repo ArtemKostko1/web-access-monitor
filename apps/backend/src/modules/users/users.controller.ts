@@ -142,7 +142,9 @@ export class UsersController {
       'Требуется роль ADMIN. Мягко удаляет сотрудника: исключает из списка действующих и прекращает доступ к системе с сохранением исторических и аналитических данных. Логин остаётся занятым. Самоудаление и удаление последнего активного администратора запрещены.',
   })
   @ApiNoContentResponse({ description: 'Сотрудник удалён' })
-  @ApiBadRequestResponse({ description: 'Некорректный идентификатор сотрудника' })
+  @ApiBadRequestResponse({
+    description: 'Некорректный идентификатор сотрудника',
+  })
   @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
   @ApiConflictResponse({
     description:

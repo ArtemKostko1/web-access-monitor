@@ -50,12 +50,7 @@ export function EmployeesPage({
   const [lastSyncedData, setLastSyncedData] = useState(data);
   if (data !== lastSyncedData) {
     setLastSyncedData(data);
-    if (
-      query.page > 1 &&
-      data &&
-      data.items.length === 0 &&
-      data.total > 0
-    ) {
+    if (query.page > 1 && data && data.items.length === 0 && data.total > 0) {
       setQuery((current) =>
         current.page > 1 ? { ...current, page: current.page - 1 } : current,
       );

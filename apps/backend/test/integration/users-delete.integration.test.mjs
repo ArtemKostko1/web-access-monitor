@@ -112,7 +112,15 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     for (let attempt = 0; ; attempt++) {
       try {
         docker(
-          ['exec', container, 'pg_isready', '-U', 'postgres', '-d', 'auth_test'],
+          [
+            'exec',
+            container,
+            'pg_isready',
+            '-U',
+            'postgres',
+            '-d',
+            'auth_test',
+          ],
           { stdio: 'pipe' },
         );
         break;
@@ -139,9 +147,13 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     }
     sql(`INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt")
       SELECT 'admin', 'admin', '${passwordHash}', id, 1, now() FROM "Role" WHERE "code" = 'ADMIN';`);
-    sql(`INSERT INTO departments ("name") VALUES ('Отдел тестирования удаления') RETURNING id;`);
+    sql(
+      `INSERT INTO departments ("name") VALUES ('Отдел тестирования удаления') RETURNING id;`,
+    );
     secondDepartmentId = Number(
-      sql(`SELECT id FROM departments WHERE name = 'Отдел тестирования удаления';`),
+      sql(
+        `SELECT id FROM departments WHERE name = 'Отдел тестирования удаления';`,
+      ),
     );
     const { AppModule } = await import('../../dist/app.module.js');
     app = await NestFactory.create(AppModule, { logger: false });
@@ -200,8 +212,12 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
       );
     }
     assert.equal(
-      (await request(`/users/${target}`, { method: 'DELETE', token: adminToken }))
-        .status,
+      (
+        await request(`/users/${target}`, {
+          method: 'DELETE',
+          token: adminToken,
+        })
+      ).status,
       204,
     );
   });
@@ -246,11 +262,17 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal(row, `${username}|f|t`);
     assert.equal(
-      Number(sql(`SELECT count(*) FROM "RefreshSession" WHERE "userId" = ${id};`)),
+      Number(
+        sql(`SELECT count(*) FROM "RefreshSession" WHERE "userId" = ${id};`),
+      ),
       0,
     );
     assert.equal(
-      Number(sql(`SELECT count(*) FROM "DepartmentTransfer" WHERE "employeeId" = ${id};`)),
+      Number(
+        sql(
+          `SELECT count(*) FROM "DepartmentTransfer" WHERE "employeeId" = ${id};`,
+        ),
+      ),
       1,
     );
 
@@ -261,7 +283,10 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal(
       (
-        await request('/users/99999999', { method: 'DELETE', token: adminToken })
+        await request('/users/99999999', {
+          method: 'DELETE',
+          token: adminToken,
+        })
       ).status,
       404,
     );
@@ -338,7 +363,9 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     });
     assert.equal(deleted.status, 204);
     assert.equal(
-      sql(`SELECT "username", blocked, "deletedAt" IS NOT NULL FROM "User" WHERE id = ${id};`),
+      sql(
+        `SELECT "username", blocked, "deletedAt" IS NOT NULL FROM "User" WHERE id = ${id};`,
+      ),
       `${username}|t|t`,
     );
   });
@@ -369,7 +396,9 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
       204,
     );
     assert.equal(
-      sql(`SELECT "deletedAt" IS NOT NULL FROM "User" WHERE id = ${extraAdmin};`),
+      sql(
+        `SELECT "deletedAt" IS NOT NULL FROM "User" WHERE id = ${extraAdmin};`,
+      ),
       't',
     );
   });
@@ -396,7 +425,9 @@ describe('user soft deletion with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal(conflict.body.message, LAST_ADMIN_MESSAGE);
 
     const activeAdminsLeft = Number(
-      sql(`SELECT count(*) FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE r.code = 'ADMIN' AND u.blocked = false AND u."deletedAt" IS NULL AND u.id IN (${adminA}, ${adminB});`),
+      sql(
+        `SELECT count(*) FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE r.code = 'ADMIN' AND u.blocked = false AND u."deletedAt" IS NULL AND u.id IN (${adminA}, ${adminB});`,
+      ),
     );
     assert.equal(activeAdminsLeft, 1);
   });

@@ -180,12 +180,8 @@ it('открывает подтверждение с ФИО, логином и �
   expect(dialog).toHaveTextContent('petrov');
   expect(dialog).toHaveTextContent(/доступ/i);
   expect(dialog).toHaveTextContent(/историческ/i);
-  expect(
-    within(dialog).getByRole('button', { name: 'Отмена' }),
-  ).toBeEnabled();
-  expect(
-    within(dialog).getByRole('button', { name: 'Удалить' }),
-  ).toBeEnabled();
+  expect(within(dialog).getByRole('button', { name: 'Отмена' })).toBeEnabled();
+  expect(within(dialog).getByRole('button', { name: 'Удалить' })).toBeEnabled();
 
   await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -211,7 +207,10 @@ it('подтверждает удаление: DELETE, закрытие, уве�
     },
     onDelete: (id) => {
       removed = true;
-      return new Response(null, { status: 204, headers: { 'X-Id': String(id) } });
+      return new Response(null, {
+        status: 204,
+        headers: { 'X-Id': String(id) },
+      });
     },
   });
   renderPage('ADMIN');
@@ -305,9 +304,7 @@ it('возвращается на предыдущую страницу, есл�
   await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
   await waitFor(() =>
-    expect(
-      usersGets.at(-1)?.searchParams.get('page'),
-    ).toBe('1'),
+    expect(usersGets.at(-1)?.searchParams.get('page')).toBe('1'),
   );
   expect(usersGets.at(-1)?.searchParams.get('pageSize')).toBe('15');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -349,9 +346,9 @@ it('оставляет модалку открытой с серверным т�
 
   const dialog = await openDeleteModal(user);
   await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
-  expect(
-    await within(dialog).findByRole('alert'),
-  ).toHaveTextContent('Нельзя удалить собственную учётную запись');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Нельзя удалить собственную учётную запись',
+  );
   expect(screen.getByRole('dialog')).toBeInTheDocument();
 
   mode = 'network';
