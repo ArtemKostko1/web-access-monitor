@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActionIcon, Button, Group, Text, TextInput } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import {
   useCreateDepartmentMutation,
   useDepartmentsQuery,
@@ -10,6 +9,7 @@ import {
 import { useDirectoryList } from '../../hooks/useDirectoryList';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
 import { DirectoryNameForm } from '../../components/ui/DirectoryNameForm/DirectoryNameForm';
+import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './DepartmentsPage.module.css';
 import { DeleteDepartmentModal } from './DeleteDepartmentModal';
@@ -23,14 +23,7 @@ export function DepartmentsPage({
   role?: string;
 }) {
   const departments = useDepartmentsQuery(accessToken);
-  useEffect(() => {
-    if (departments.isError) {
-      notifications.show({
-        message: 'Не удалось загрузить подразделения',
-        color: 'red',
-      });
-    }
-  }, [departments.isError]);
+  useTableLoadError(departments.isError, 'Не удалось загрузить подразделения');
   const [create] = useCreateDepartmentMutation();
   const [update] = useUpdateDepartmentMutation();
   const [deleting, setDeleting] = useState<Department | null>(null);
@@ -77,9 +70,6 @@ export function DepartmentsPage({
                 }}
               />
               {departments.isLoading && <Text>Загрузка…</Text>}
-              {departments.isError && (
-                <Text role="alert">Не удалось загрузить подразделения</Text>
-              )}
             </>
           }
           actions={

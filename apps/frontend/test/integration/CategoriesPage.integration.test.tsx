@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import { configureStore } from '@reduxjs/toolkit';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -276,6 +277,7 @@ it('не сообщает об отсутствии данных во время
   render(
     <Provider store={store}>
       <MantineProvider>
+        <Notifications />
         <CategoriesPage accessToken="token" role="ANALYST" />
       </MantineProvider>
     </Provider>,
@@ -284,8 +286,8 @@ it('не сообщает об отсутствии данных во время
   expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
   await vi.waitFor(() => expect(finishRequest).toBeDefined());
   finishRequest(Response.json({ message: 'Ошибка сервера' }, { status: 500 }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Не удалось загрузить категории',
-  );
+  expect(
+    await screen.findAllByText('Не удалось загрузить категории'),
+  ).toHaveLength(1);
   expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
 });

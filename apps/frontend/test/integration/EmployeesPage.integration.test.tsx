@@ -377,3 +377,31 @@ it('выбирает число сотрудников в футере и отп
     expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
   });
 });
+
+it('пустая таблица не выводит ошибки справочников рядом с фильтрами', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      new URL(request.url).pathname.endsWith('/users')
+        ? Response.json({ items: [], total: 0, page: 1, pageSize: 15 })
+        : new Response(null, { status: 503 }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
+  expect(
+    await screen.findByText('Повторить загрузку подразделений'),
+  ).toBeVisible();
+  expect(screen.queryAllByText(/Не удалось загрузить/)).toHaveLength(0);
+});

@@ -277,12 +277,7 @@ it('показывает уведомление при ошибке загруз
   );
   expect(
     await screen.findAllByText('Не удалось загрузить подразделения'),
-  ).not.toHaveLength(0);
-  await vi.waitFor(() =>
-    expect(
-      screen.getAllByText('Не удалось загрузить подразделения'),
-    ).toHaveLength(2),
-  );
+  ).toHaveLength(1);
 });
 
 it('распределяет сотрудников и удаляет подразделение после подтверждения', async () => {

@@ -18,7 +18,9 @@ import {
   type Domain,
 } from '../../api/domains-api';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
+import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
+import styles from './DomainsPage.module.css';
 
 /** Displays the domain directory and exposes mutations only to administrators. */
 export function DomainsPage({
@@ -46,6 +48,7 @@ export function DomainsPage({
     page,
     limit,
   });
+  useTableLoadError(domains.isError, 'Не удалось загрузить домены');
   const [save] = useSaveDomainMutation();
   const [remove] = useDeleteDomainMutation();
   const toggle = (field: string) => {
@@ -99,7 +102,7 @@ export function DomainsPage({
           },
         ]}
         tools={
-          <Group align="end">
+          <div className={styles.filters}>
             <TextInput
               label="Поиск"
               value={search}
@@ -123,10 +126,7 @@ export function DomainsPage({
                 })),
               ]}
             />
-            {domains.isError && (
-              <Text role="alert">Не удалось загрузить домены</Text>
-            )}
-          </Group>
+          </div>
         }
         actions={
           role === 'ADMIN'

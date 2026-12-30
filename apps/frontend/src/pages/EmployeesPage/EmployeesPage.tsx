@@ -13,6 +13,7 @@ import {
   DataTable,
   type TableColumn,
 } from '../../components/ui/DataTable/DataTable';
+import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
@@ -34,8 +35,11 @@ export function EmployeesPage({
     params: query,
     accessToken,
   });
+  useTableLoadError(isError, 'Не удалось загрузить список сотрудников');
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
+  useTableLoadError(departments.isError, 'Не удалось загрузить подразделения');
+  useTableLoadError(roles.isError, 'Не удалось загрузить роли');
   const change = (patch: Partial<EmployeeQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   const sort = (field: SortBy) =>
@@ -147,11 +151,6 @@ export function EmployeesPage({
                 onChange={(v) =>
                   change({ departmentId: v === null ? undefined : Number(v) })
                 }
-                error={
-                  departments.isError
-                    ? 'Не удалось загрузить подразделения'
-                    : undefined
-                }
               />
               {departments.isError && (
                 <Button
@@ -169,7 +168,6 @@ export function EmployeesPage({
                   label: title,
                 }))}
                 disabled={roles.isLoading || roles.isError}
-                error={roles.isError ? 'Не удалось загрузить роли' : undefined}
                 value={query.role ?? null}
                 onChange={(v) =>
                   change({ role: (v as Role | null) ?? undefined })
@@ -196,9 +194,6 @@ export function EmployeesPage({
               />
             </Group>
             {isLoading && <Text>Загрузка…</Text>}
-            {isError && (
-              <Text role="alert">Не удалось загрузить список сотрудников</Text>
-            )}
           </>
         }
         footer={
