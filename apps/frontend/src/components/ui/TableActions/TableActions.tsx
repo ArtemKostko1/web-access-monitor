@@ -71,6 +71,7 @@ export function TableActions({
         <ActionIcon
           variant="subtle"
           color="red"
+          style={{ color: 'var(--mantine-color-red-6)' }}
           aria-label="Удалить"
           title="Удалить"
           onClick={onDelete}

@@ -29,7 +29,18 @@ it('renders available actions and invokes their handlers', async () => {
   const deleteButton = screen.getByRole('button', { name: 'Удалить' });
   expect(deleteButton).not.toHaveTextContent('×');
   expect(deleteButton.querySelector('svg')).not.toBeNull();
-  expect(deleteButton.style.getPropertyValue('--ai-color')).toContain('red');
+  expect(deleteButton.style.color).toContain('red');
+});
+
+it('renders delete trash icon in red in dark color scheme too', () => {
+  render(
+    <MantineProvider forceColorScheme="dark">
+      <TableActions onDelete={vi.fn()} />
+    </MantineProvider>,
+  );
+  const deleteButton = screen.getByRole('button', { name: 'Удалить' });
+  expect(deleteButton.querySelector('svg')).not.toBeNull();
+  expect(deleteButton.style.color).toContain('red');
 });
 
 it('renders block action between edit and delete with state label and disabled flag', async () => {
