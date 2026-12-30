@@ -45,8 +45,8 @@
   text-align: center;
 }
 .scroll table.withActions td:not(:last-child) {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .scroll th,
 .scroll td {
