@@ -3,7 +3,7 @@ import { useState } from 'react';
 /** Searches and sorts named records before paging, with optional records placed first. */
 export function useDirectoryList<T extends { name: string }>(
   items: T[],
-  first: (item: T) => boolean = () => false,
+  isPrioritized: (item: T) => boolean = () => false,
 ) {
   const [search, setSearchValue] = useState('');
   const [sort, setSort] = useState<'asc' | 'desc'>('asc');
@@ -19,7 +19,7 @@ export function useDirectoryList<T extends { name: string }>(
     .slice()
     .sort(
       (a, b) =>
-        Number(first(b)) - Number(first(a)) ||
+        Number(isPrioritized(b)) - Number(isPrioritized(a)) ||
         a.name.localeCompare(b.name, 'ru') * (sort === 'asc' ? 1 : -1),
     );
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
