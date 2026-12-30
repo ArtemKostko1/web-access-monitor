@@ -104,3 +104,10 @@ it('анимирует выделение и смену заливки', () => {
   expect(declaration(ruleBody('.pulse'), 'animation')).toBeTruthy();
   expect(cssText).toContain('@keyframes');
 });
+
+it('оставляет индикатор выделения прозрачным после завершения анимации и без анимаций', () => {
+  expect(declaration(ruleBody('.pulse'), 'opacity')).toBe('0');
+  expect(cssText).not.toMatch(
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.pulse\s*\{[^}]*opacity\s*:/,
+  );
+});
