@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../src/app/App';
 import { baseApi } from '../../src/api/base-api';
+import { colorSchemeManager } from '../../src/config/color-scheme-manager';
 import { theme } from '../../src/config/theme';
 
 const STORAGE_KEY = 'mantine-color-scheme-value';
@@ -42,13 +43,29 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  window.localStorage.clear();
-  document.documentElement.removeAttribute('data-mantine-color-scheme');
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
 });
 
-function showApp(reload?: () => void) {
+function stubAuthenticatedFetch(role = 'EMPLOYEE', mustChangePassword = false) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/refresh'))
+        return new Response(
+          JSON.stringify({ accessToken: 'token', mustChangePassword }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      if (path.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ role }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      return new Response(null, { status: 401 });
+    }),
+  );
+}
+
+function showApp() {
   const store = configureStore({
     reducer: { [baseApi.reducerPath]: baseApi.reducer },
     middleware: (getDefaultMiddleware) =>
@@ -56,31 +73,19 @@ function showApp(reload?: () => void) {
   });
   render(
     <Provider store={store}>
-      <MantineProvider theme={theme} defaultColorScheme="light">
-        <App reload={reload} />
+      <MantineProvider
+        theme={theme}
+        defaultColorScheme="light"
+        colorSchemeManager={colorSchemeManager}
+      >
+        <App />
       </MantineProvider>
     </Provider>,
   );
 }
 
 it('переключает светлую и тёмную тему в шапке, сохраняет выбор и восстанавливает его после повторного монтирования', async () => {
-  window.history.replaceState(null, '', '/');
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (request: Request) => {
-      const path = new URL(request.url).pathname;
-      if (path.endsWith('/refresh'))
-        return new Response(JSON.stringify({ accessToken: 'token' }), {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      if (path.endsWith('/auth/me'))
-        return new Response(JSON.stringify({ role: 'EMPLOYEE' }), {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      return new Response(null, { status: 401 });
-    }),
-  );
-
+  stubAuthenticatedFetch();
   showApp();
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
 
@@ -124,29 +129,11 @@ it('переключает светлую и тёмную тему в шапке
   await screen.findByRole('button', { name: 'Включить тёмную тему' });
 });
 
-function stubAuthenticatedFetch(role = 'EMPLOYEE', mustChangePassword = false) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (request: Request) => {
-      const path = new URL(request.url).pathname;
-      if (path.endsWith('/refresh'))
-        return new Response(
-          JSON.stringify({ accessToken: 'token', mustChangePassword }),
-          { headers: { 'Content-Type': 'application/json' } },
-        );
-      if (path.endsWith('/auth/me'))
-        return new Response(JSON.stringify({ role }), {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      return new Response(null, { status: 401 });
-    }),
-  );
-}
-
 it.each([
   ['dark', 'dark', 'Включить светлую тему'],
   ['light', 'light', 'Включить тёмную тему'],
   ['blue', 'light', 'Включить тёмную тему'],
+  ['auto', 'light', 'Включить тёмную тему'],
 ] as const)(
   'при сохранённом значении %s применяет схему %s',
   async (stored, expectedScheme, expectedLabel) => {
@@ -164,6 +151,33 @@ it.each([
   },
 );
 
+it('не переключается в тёмную схему ОС при сохранённом значении auto', async () => {
+  window.localStorage.setItem(STORAGE_KEY, 'auto');
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }),
+  });
+  stubAuthenticatedFetch();
+  showApp();
+  await screen.findByRole('heading', { name: 'Нет доступных разделов' });
+  expect(document.documentElement).toHaveAttribute(
+    'data-mantine-color-scheme',
+    'light',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Включить тёмную тему' }),
+  ).toBeInTheDocument();
+});
+
 it('при отсутствии сохранённого значения остаётся в светлой теме', async () => {
   stubAuthenticatedFetch();
   showApp();
@@ -172,16 +186,16 @@ it('при отсутствии сохранённого значения ост
     'data-mantine-color-scheme',
     'light',
   );
-  expect(screen.getByRole('button', { name: 'Включить тёмную тему' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Включить тёмную тему' }),
+  ).toBeInTheDocument();
 });
 
 it('показывает переключатель на странице обязательной смены пароля без навигации', async () => {
   stubAuthenticatedFetch('EMPLOYEE', true);
   showApp();
   await screen.findByRole('heading', { name: 'Смена временного пароля' });
-  expect(
-    screen.queryByRole('navigation'),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Включить тёмную тему' }),
   ).toBeInTheDocument();
@@ -201,6 +215,19 @@ it('синхронизирует смену темы из другой вкла�
     }),
   );
   await screen.findByRole('button', { name: 'Включить светлую тему' });
+  expect(document.documentElement).toHaveAttribute(
+    'data-mantine-color-scheme',
+    'dark',
+  );
+
+  fireEvent(
+    window,
+    new StorageEvent('storage', {
+      key: STORAGE_KEY,
+      newValue: 'auto',
+      storageArea: window.localStorage,
+    }),
+  );
   expect(document.documentElement).toHaveAttribute(
     'data-mantine-color-scheme',
     'dark',
