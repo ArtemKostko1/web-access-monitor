@@ -38,7 +38,7 @@ export function DataTable<T>({
       </header>
       {tools && <div className={styles.tools}>{tools}</div>}
       <div className={styles.scroll}>
-        <table>
+        <table className={actions ? styles.withActions : undefined}>
           <thead>
             <tr>
               {columns.map((column) => (

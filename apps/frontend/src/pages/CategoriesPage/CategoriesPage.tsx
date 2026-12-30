@@ -37,9 +37,7 @@ export function CategoriesPage({
   const list = useDirectoryList(categories.data ?? [], (item) => item.isSystem);
   return (
     <>
-      <div
-        className={`${styles.table} ${role === 'ADMIN' ? styles.withActions : ''}`}
-      >
+      <div className={styles.table}>
         <DataTable
           title="Категории ресурсов"
           columns={[

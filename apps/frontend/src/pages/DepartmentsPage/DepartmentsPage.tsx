@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionIcon, Button, Group, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -40,9 +40,7 @@ export function DepartmentsPage({
   const list = useDirectoryList(departments.data ?? []);
   return (
     <>
-      <div
-        className={`${styles.table} ${role === 'ADMIN' ? styles.withActions : ''}`}
-      >
+      <div className={styles.table}>
         <DataTable
           title="Подразделения"
           columns={[

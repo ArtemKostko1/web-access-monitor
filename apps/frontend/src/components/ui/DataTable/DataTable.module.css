@@ -33,6 +33,21 @@
   width: 100%;
   border-collapse: collapse;
 }
+.scroll table.withActions {
+  table-layout: fixed;
+  min-width: 800px;
+}
+.scroll table.withActions th:last-child,
+.scroll table.withActions td:last-child {
+  box-sizing: border-box;
+  width: 10%;
+  padding-inline: 0.25rem;
+  text-align: center;
+}
+.scroll table.withActions td:not(:last-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .scroll th,
 .scroll td {
   padding: 0.75rem;
