@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEnum,
@@ -6,10 +6,23 @@ import {
   IsString,
   Matches,
   Max,
-  MaxLength,
   Min,
+  Validate,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 import { RoleCode as Role } from '../../../generated/prisma/enums.js';
+
+@ValidatorConstraint({ name: 'maxTrimmedFullNameLength', async: false })
+class MaxTrimmedFullNameLengthConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return typeof value === 'string' && value.trim().length <= 150;
+  }
+
+  defaultMessage(): string {
+    return 'ФИО не должно превышать 150 символов';
+  }
+}
 
 export class CreateUserDto {
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
@@ -29,7 +42,7 @@ export class CreateUserDto {
     maxLength: 150,
   })
   @IsString()
-  @MaxLength(150, { message: 'ФИО не должно превышать 150 символов' })
+  @Validate(MaxTrimmedFullNameLengthConstraint)
   @Matches(/\S/, { message: 'ФИО обязательно' })
   @Matches(/^(?![\s\S]*[\r\n\u0085\u2028\u2029])/, {
     message: 'ФИО должно быть одной строкой',
@@ -41,30 +54,11 @@ export class CreateUserDto {
   role!: Role;
 }
 
-export class UpdateUserDto {
-  @ApiProperty({
-    example: 'Иван Иванов',
-    pattern: '^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])',
-    maxLength: 150,
-  })
-  @IsString()
-  @MaxLength(150, { message: 'ФИО не должно превышать 150 символов' })
-  @Matches(/\S/, { message: 'ФИО обязательно' })
-  @Matches(/^(?![\s\S]*[\r\n\u0085\u2028\u2029])/, {
-    message: 'ФИО должно быть одной строкой',
-  })
-  fullName!: string;
-
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  departmentId!: number;
-
-  @ApiProperty({ enum: Role, enumName: 'Role' })
-  @IsEnum(Role)
-  role!: Role;
-}
+export class UpdateUserDto extends PickType(CreateUserDto, [
+  'fullName',
+  'departmentId',
+  'role',
+] as const) {}
 
 export class UserDto {
   @ApiProperty({ type: 'integer', minimum: 1 })

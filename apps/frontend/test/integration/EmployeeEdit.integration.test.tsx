@@ -251,7 +251,7 @@ it('отклоняет некорректное ФИО на клиенте бе�
     await within(dialog).findByText('ФИО обязательно'),
   ).toBeInTheDocument();
 
-  for (const invalid of ['Иван\nПетров', 'а'.repeat(151)]) {
+  for (const invalid of ['Иван\nПетров', 'Иван\n', 'а'.repeat(151)]) {
     Object.defineProperty(fullName, 'value', {
       configurable: true,
       writable: true,
@@ -269,6 +269,15 @@ it('отклоняет некорректное ФИО на клиенте бе�
   }
   Reflect.deleteProperty(fullName, 'value');
   expect(patchBodies).toEqual([]);
+
+  const padded = `  ${'а'.repeat(150)}  `;
+  fireEvent.change(fullName, { target: { value: padded } });
+  await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+  await vi.waitFor(() =>
+    expect(patchBodies).toEqual([
+      { fullName: 'а'.repeat(150), departmentId: 7, role: 'ANALYST' },
+    ]),
+  );
 });
 
 type CloseMethod = 'button' | 'cancel' | 'escape' | 'outside';

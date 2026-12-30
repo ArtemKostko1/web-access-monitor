@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getApiErrorMessage,
+  getApiErrorMessageText,
   getApiErrorStatus,
   isNetworkError,
 } from './api-error';
@@ -37,5 +38,27 @@ describe('getApiErrorMessage', () => {
     ).toBe('Дубликат');
     expect(getApiErrorMessage({ status: 500, data: {} })).toBeUndefined();
     expect(getApiErrorMessage(undefined)).toBeUndefined();
+  });
+});
+
+describe('getApiErrorMessageText', () => {
+  it('extracts a string message or joins an array of string messages', () => {
+    expect(
+      getApiErrorMessageText({ status: 409, data: { message: 'Дубликат' } }),
+    ).toBe('Дубликат');
+    expect(
+      getApiErrorMessageText({
+        status: 400,
+        data: { message: ['Первое', 'Второе'] },
+      }),
+    ).toBe('Первое. Второе');
+  });
+
+  it('returns undefined for non-string messages and malformed payloads', () => {
+    expect(
+      getApiErrorMessageText({ status: 400, data: { message: [1, 2] } }),
+    ).toBeUndefined();
+    expect(getApiErrorMessageText({ status: 400, data: {} })).toBeUndefined();
+    expect(getApiErrorMessageText(null)).toBeUndefined();
   });
 });

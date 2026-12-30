@@ -42,8 +42,12 @@ export interface CreateEmployee {
   role: Role;
 }
 
-export interface UpdateEmployee {
+export type UpdateEmployee = Omit<CreateEmployee, 'username'>;
+
+export interface EmployeeAccount {
+  id: number;
   fullName: string;
-  departmentId: number;
+  username: string;
   role: Role;
+  blocked: boolean;
 }

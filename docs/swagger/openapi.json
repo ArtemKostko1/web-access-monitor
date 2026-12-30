@@ -1731,16 +1731,16 @@
       "UpdateUserDto": {
         "type": "object",
         "properties": {
+          "departmentId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
           "fullName": {
             "type": "string",
             "example": "Иван Иванов",
             "pattern": "^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])",
             "maxLength": 150
-          },
-          "departmentId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
           },
           "role": {
             "allOf": [
@@ -1751,8 +1751,8 @@
           }
         },
         "required": [
-          "fullName",
           "departmentId",
+          "fullName",
           "role"
         ]
       },

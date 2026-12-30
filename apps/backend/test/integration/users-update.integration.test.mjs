@@ -281,6 +281,8 @@ describe('user update with PostgreSQL', { timeout: 120000 }, () => {
       '',
       '   ',
       'Иван\nИванов',
+      'Иван\n',
+      '\nИван',
       'Иван\rИванов',
       'Иван\u0085Иванов',
       'Иван\u2028Иванов',
@@ -322,6 +324,28 @@ describe('user update with PostgreSQL', { timeout: 120000 }, () => {
     });
     assert.equal(boundary.status, 200);
     assert.equal(boundary.body.fullName, 'а'.repeat(150));
+
+    const padded = `  ${'а'.repeat(150)}  `;
+    const paddedPatch = await request(`/users/${target}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { ...baseBody, fullName: padded },
+    });
+    assert.equal(paddedPatch.status, 200);
+    assert.equal(paddedPatch.body.fullName, 'а'.repeat(150));
+
+    const paddedCreate = await request('/users', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        username: 'padded_name_user',
+        fullName: `  ${'в'.repeat(150)}  `,
+        departmentId: dept,
+        role: 'EMPLOYEE',
+      },
+    });
+    assert.equal(paddedCreate.status, 201);
+    assert.equal(paddedCreate.body.fullName, 'в'.repeat(150));
   });
 
   it('rejects forbidden fields, invalid departments and roles, and missing or deleted employees', async () => {

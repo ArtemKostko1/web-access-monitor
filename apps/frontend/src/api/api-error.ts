@@ -30,3 +30,16 @@ export function getApiErrorMessage(error: unknown): string | undefined {
     ? error.data.message
     : undefined;
 }
+
+/** Extracts a string `data.message` or joins an array of string validation messages with '. '. */
+export function getApiErrorMessageText(error: unknown): string | undefined {
+  if (!isRecord(error) || !isRecord(error.data)) return undefined;
+  const { message } = error.data;
+  if (typeof message === 'string') return message;
+  if (
+    Array.isArray(message) &&
+    message.every((item): item is string => typeof item === 'string')
+  )
+    return message.join('. ');
+  return undefined;
+}

@@ -65,9 +65,9 @@ export class UsersService {
   /**
    * Locks active administrator rows in identifier order and returns their ids.
    * Callers must acquire these locks before locking individual target users so concurrent
-   * demotions or blocks serialize on the same row set without deadlocks.
+   * demotions serialize on the same row set without deadlocks.
    */
-  async lockActiveAdmins(
+  private async lockActiveAdmins(
     tx: Prisma.TransactionClient,
   ): Promise<{ id: number }[]> {
     return tx.$queryRaw<
@@ -76,16 +76,14 @@ export class UsersService {
   }
 
   /**
-   * Rejects an operation that removes administrator access (`revokesAdminAccess`) when `target`
-   * is currently an active admin and `activeAdmins` (already locked in the transaction) contains no other admin.
+   * Rejects demoting `target` when it is currently an active admin and `activeAdmins`
+   * (already locked in the transaction) contains no other active admin.
    */
-  assertNotLastActiveAdmin(
+  private assertNotLastActiveAdmin(
     activeAdmins: { id: number }[],
     target: { id: number; roleCode: RoleCode; blocked: boolean },
-    revokesAdminAccess: boolean,
   ): void {
     if (
-      revokesAdminAccess &&
       target.roleCode === RoleCode.ADMIN &&
       !target.blocked &&
       !activeAdmins.some((admin) => admin.id !== target.id)
@@ -121,11 +119,11 @@ export class UsersService {
       if (!departments.length)
         throw new BadRequestException('Подразделение не найдено');
       if (activeAdmins)
-        this.assertNotLastActiveAdmin(
-          activeAdmins,
-          { id: target.id, roleCode: target.roleCode, blocked: target.blocked },
-          dto.role !== RoleCode.ADMIN,
-        );
+        this.assertNotLastActiveAdmin(activeAdmins, {
+          id: target.id,
+          roleCode: target.roleCode,
+          blocked: target.blocked,
+        });
       const updated = await tx.user.update({
         where: { id },
         data: {

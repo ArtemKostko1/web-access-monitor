@@ -1,7 +1,7 @@
 import { baseApi } from './base-api';
-import type { Role } from '../types/role';
 import type {
   CreateEmployee,
+  EmployeeAccount,
   EmployeeQuery,
   EmployeesPageResult,
   UpdateEmployee,
@@ -21,13 +21,7 @@ const employeesApi = baseApi.injectEndpoints({
       }),
     }),
     createEmployee: builder.mutation<
-      {
-        id: number;
-        fullName: string;
-        username: string;
-        role: Role;
-        blocked: boolean;
-      },
+      EmployeeAccount,
       CreateEmployee & { accessToken: string }
     >({
       extraOptions: { skipServerUnavailableEvent: true },
@@ -40,13 +34,7 @@ const employeesApi = baseApi.injectEndpoints({
       invalidatesTags: (result) => (result ? ['Employees'] : []),
     }),
     updateEmployee: builder.mutation<
-      {
-        id: number;
-        fullName: string;
-        username: string;
-        role: Role;
-        blocked: boolean;
-      },
+      EmployeeAccount,
       UpdateEmployee & { id: number; accessToken: string }
     >({
       extraOptions: { skipServerUnavailableEvent: true },

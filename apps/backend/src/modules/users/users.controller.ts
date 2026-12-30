@@ -85,6 +85,7 @@ export class UsersController {
   @ApiConflictResponse({
     description: 'Нельзя понизить роль последнего активного администратора',
   })
+  /** Updates an employee's full name, department and role; actorId comes from the authenticated admin. */
   update(
     @Param('id', ParseIntPipe, UserIdPipe) id: number,
     @Body() dto: UpdateUserDto,
