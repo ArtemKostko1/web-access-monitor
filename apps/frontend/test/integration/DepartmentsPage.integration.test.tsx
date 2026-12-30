@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
@@ -602,4 +602,40 @@ it('пустой список подразделений не сообщает �
   expect(screen.getByText('Всего: 0')).toBeInTheDocument();
   expect(show).not.toHaveBeenCalled();
   show.mockRestore();
+});
+it('позволяет выбрать число подразделений в футере', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        Array.from({ length: 30 }, (_, index) => ({
+          id: index + 1,
+          name: `Отдел ${String(index).padStart(2, '0')}`,
+        })),
+      ),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DepartmentsPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Отдел 00')).toBeInTheDocument();
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  expect(selector).toHaveValue('15');
+  await userEvent.selectOptions(selector, '10');
+  await userEvent.click(screen.getByRole('button', { name: '2' }));
+  expect(screen.getByText('Отдел 10')).toBeInTheDocument();
+  await userEvent.selectOptions(selector, '25');
+  expect(screen.getByText('Отдел 00')).toBeInTheDocument();
+  expect(screen.getByText('Отдел 24')).toBeInTheDocument();
+  expect(screen.queryByText('Отдел 25')).not.toBeInTheDocument();
 });

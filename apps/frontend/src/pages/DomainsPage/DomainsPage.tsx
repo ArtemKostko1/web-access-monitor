@@ -119,15 +119,6 @@ export function DomainsPage({
                 })),
               ]}
             />
-            <NativeSelect
-              label="На странице"
-              value={String(limit)}
-              onChange={(e) => {
-                setLimit(Number(e.currentTarget.value));
-                setPage(1);
-              }}
-              data={['10', '25', '50']}
-            />
             {domains.isError && (
               <Text role="alert">Не удалось загрузить домены</Text>
             )}
@@ -161,6 +152,12 @@ export function DomainsPage({
             pages={Math.max(1, Math.ceil((domains.data?.total ?? 0) / limit))}
             page={page}
             onChange={setPage}
+            pageSize={limit}
+            pageSizeOptions={[10, 25, 50]}
+            onPageSizeChange={(value) => {
+              setLimit(value);
+              setPage(1);
+            }}
           />
         }
       />

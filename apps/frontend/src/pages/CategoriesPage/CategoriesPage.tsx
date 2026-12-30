@@ -92,6 +92,8 @@ export function CategoriesPage({
               pages={list.pages}
               page={list.currentPage}
               onChange={list.setPage}
+              pageSize={list.pageSize}
+              onPageSizeChange={list.setPageSize}
             />
           }
         />

@@ -28,6 +28,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  container-type: size;
 }
 .scroll table {
   width: 100%;
@@ -48,9 +49,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.scroll thead {
+  height: 2.5rem;
+}
+.scroll tbody tr {
+  height: max(2rem, calc((100cqh - 2.5rem) / 15));
+}
 .scroll th,
 .scroll td {
-  padding: 0.75rem;
+  padding: 0.25rem 0.75rem;
   text-align: left;
   border-bottom: 1px solid #ddd;
   white-space: nowrap;

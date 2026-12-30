@@ -28,7 +28,7 @@ export function EmployeesPage({
   const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
-    pageSize: 20,
+    pageSize: 15,
   });
   const { data, isLoading, isError } = useEmployeesQuery({
     params: query,
@@ -80,7 +80,11 @@ export function EmployeesPage({
           accessToken={accessToken}
           onClose={() => setRegistering(false)}
           onSuccess={(username) => {
-            setQuery({ page: 1, pageSize: 20, usernameExact: username });
+            setQuery((current) => ({
+              page: 1,
+              pageSize: current.pageSize,
+              usernameExact: username,
+            }));
             setRegistering(false);
             setCreated(true);
           }}
@@ -201,6 +205,8 @@ export function EmployeesPage({
             pages={pages}
             page={query.page}
             onChange={(page) => setQuery((q) => ({ ...q, page }))}
+            pageSize={query.pageSize}
+            onPageSizeChange={(pageSize) => change({ pageSize })}
           />
         }
       />

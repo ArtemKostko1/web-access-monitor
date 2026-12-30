@@ -8,6 +8,11 @@ export function useDirectoryList<T extends { name: string }>(
   const [search, setSearchValue] = useState('');
   const [sort, setSort] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSizeValue] = useState(15);
+  const setPageSize = (value: number) => {
+    setPageSizeValue(value);
+    setPage(1);
+  };
   const setSearch = (value: string) => {
     setSearchValue(value);
     setPage(1);
@@ -22,7 +27,7 @@ export function useDirectoryList<T extends { name: string }>(
         Number(isPrioritized(b)) - Number(isPrioritized(a)) ||
         a.name.localeCompare(b.name, 'ru') * (sort === 'asc' ? 1 : -1),
     );
-  const pages = Math.max(1, Math.ceil(filtered.length / 20));
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
   return {
     search,
@@ -30,9 +35,14 @@ export function useDirectoryList<T extends { name: string }>(
     sort,
     toggleSort: () => setSort(sort === 'asc' ? 'desc' : 'asc'),
     setPage,
+    pageSize,
+    setPageSize,
     currentPage,
     pages,
     total: filtered.length,
-    records: filtered.slice((currentPage - 1) * 20, currentPage * 20),
+    records: filtered.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    ),
   };
 }

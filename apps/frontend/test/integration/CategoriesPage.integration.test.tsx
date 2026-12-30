@@ -196,7 +196,7 @@ it('учитывает поиск и не повторяет системную 
   expect(await screen.findByText('Не определено')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: '2' }));
   expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
-  expect(screen.getByText('Категория 20')).toBeInTheDocument();
+  expect(screen.getByText('Категория 15')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Поиск'), 'категория 20');
   expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
   expect(screen.getByText('Категория 20')).toBeInTheDocument();
@@ -204,4 +204,45 @@ it('учитывает поиск и не повторяет системную 
   await userEvent.type(screen.getByLabelText('Поиск'), 'не определено');
   expect(screen.getByText('Не определено')).toBeInTheDocument();
   expect(screen.queryByText('Категория 20')).not.toBeInTheDocument();
+});
+it('меняет число категорий в футере и возвращается на первую страницу', async () => {
+  const items = [
+    { id: 1, name: 'Не определено', isSystem: true },
+    ...Array.from({ length: 55 }, (_, index) => ({
+      id: index + 2,
+      name: `Категория ${String(index).padStart(2, '0')}`,
+      isSystem: false,
+    })),
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(items)),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Не определено')).toBeInTheDocument();
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  expect(selector).toHaveValue('15');
+  await userEvent.selectOptions(selector, '10');
+  expect(screen.queryByText('Категория 09')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '2' }));
+  expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
+  await userEvent.selectOptions(selector, '25');
+  expect(screen.getByText('Не определено')).toBeInTheDocument();
+  expect(screen.getByText('Категория 23')).toBeInTheDocument();
+  expect(screen.queryByText('Категория 24')).not.toBeInTheDocument();
+  await userEvent.selectOptions(selector, '50');
+  expect(screen.getByText('Категория 48')).toBeInTheDocument();
+  expect(screen.queryByText('Категория 49')).not.toBeInTheDocument();
 });

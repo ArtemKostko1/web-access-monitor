@@ -326,3 +326,50 @@ it('пустая таблица сотрудников не сообщает о�
   expect(screen.getByText('Всего: 0')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+it('выбирает число сотрудников в футере и отправляет размер с первой страницей', async () => {
+  const requests: URL[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      if (
+        url.pathname.endsWith('/departments') ||
+        url.pathname.endsWith('/roles')
+      )
+        return Response.json([]);
+      requests.push(url);
+      return Response.json({
+        items: [],
+        total: 100,
+        page: Number(url.searchParams.get('page')),
+        pageSize: Number(url.searchParams.get('pageSize')),
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '2' }));
+  await vi.waitFor(() =>
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
+  );
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  expect(selector).toHaveValue('15');
+  await user.selectOptions(selector, '25');
+  await vi.waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get('pageSize')).toBe('25');
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
+  });
+});

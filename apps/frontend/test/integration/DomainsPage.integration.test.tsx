@@ -163,3 +163,46 @@ it('показывает категорию дубликата и сохраня
   await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
   expect(field).toHaveValue('example.com');
 });
+it('выбирает число доменов в футере и возвращается на первую страницу', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const requests: URL[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/categories')) return Response.json([]);
+      requests.push(url);
+      return Response.json({ items: [], total: 100 });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DomainsPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: '2' }));
+  await vi.waitFor(() =>
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
+  );
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  await userEvent.selectOptions(selector, '25');
+  await vi.waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get('limit')).toBe('25');
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
+  });
+});
