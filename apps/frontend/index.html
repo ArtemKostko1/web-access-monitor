@@ -4,13 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Web Access Monitor</title>
-    <!-- Sets persisted scheme before React mounts to avoid a light-theme flash; falls back to light if localStorage is unavailable. Key must match colorSchemeManager. -->
+    <!-- Sets persisted scheme before React mounts to avoid a light-theme flash; falls back to light if localStorage is unavailable. Storage key placeholder is replaced by transformIndexHtml. -->
     <script>
       (function () {
         var colorScheme = 'light';
         try {
           var stored = window.localStorage.getItem(
-            'mantine-color-scheme-value',
+            '__COLOR_SCHEME_STORAGE_KEY__',
           );
           if (stored === 'light' || stored === 'dark') colorScheme = stored;
         } catch (e) {}

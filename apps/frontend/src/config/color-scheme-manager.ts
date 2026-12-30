@@ -1,6 +1,10 @@
 import { localStorageColorSchemeManager } from '@mantine/core';
 
-const baseManager = localStorageColorSchemeManager();
+export const COLOR_SCHEME_STORAGE_KEY = 'mantine-color-scheme-value';
+
+const baseManager = localStorageColorSchemeManager({
+  key: COLOR_SCHEME_STORAGE_KEY,
+});
 
 function isSupportedScheme(value: unknown): value is 'light' | 'dark' {
   return value === 'light' || value === 'dark';
@@ -14,7 +18,9 @@ export const colorSchemeManager: ReturnType<
     const stored = baseManager.get(defaultValue);
     return isSupportedScheme(stored) ? stored : defaultValue;
   },
-  set: (value) => baseManager.set(value),
+  set: (value) => {
+    if (isSupportedScheme(value)) baseManager.set(value);
+  },
   subscribe: (onUpdate) =>
     baseManager.subscribe((value) => {
       if (isSupportedScheme(value)) onUpdate(value);

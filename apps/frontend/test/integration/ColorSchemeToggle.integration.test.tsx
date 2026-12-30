@@ -1,27 +1,25 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
-import { MantineProvider } from '@mantine/core';
-import { configureStore } from '@reduxjs/toolkit';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import App from '../../src/app/App';
 import { baseApi } from '../../src/api/base-api';
-import { colorSchemeManager } from '../../src/config/color-scheme-manager';
-import { theme } from '../../src/config/theme';
+import App from '../../src/app/App';
+import { AppProviders } from '../../src/app/providers';
+import { COLOR_SCHEME_STORAGE_KEY } from '../../src/config/color-scheme-manager';
+import { store } from '../../src/store/store';
 
-const STORAGE_KEY = 'mantine-color-scheme-value';
-
-beforeEach(() => {
+function resetThemeStorage() {
   window.localStorage.clear();
   document.documentElement.removeAttribute('data-mantine-color-scheme');
-  window.history.replaceState(null, '', '/');
+}
+
+function stubMatchMedia(matches: (query: string) => boolean = () => false) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: false,
+      matches: matches(query),
       media: query,
       onchange: null,
       addListener() {},
@@ -31,6 +29,12 @@ beforeEach(() => {
       dispatchEvent: () => false,
     }),
   });
+}
+
+beforeEach(() => {
+  resetThemeStorage();
+  window.history.replaceState(null, '', '/');
+  stubMatchMedia();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -43,6 +47,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  store.dispatch(baseApi.util.resetApiState());
+  resetThemeStorage();
   vi.unstubAllGlobals();
 });
 
@@ -66,22 +72,17 @@ function stubAuthenticatedFetch(role = 'EMPLOYEE', mustChangePassword = false) {
 }
 
 function showApp() {
-  const store = configureStore({
-    reducer: { [baseApi.reducerPath]: baseApi.reducer },
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(baseApi.middleware),
-  });
   render(
-    <Provider store={store}>
-      <MantineProvider
-        theme={theme}
-        defaultColorScheme="light"
-        colorSchemeManager={colorSchemeManager}
-      >
-        <App />
-      </MantineProvider>
-    </Provider>,
+    <AppProviders>
+      <App />
+    </AppProviders>,
   );
+}
+
+function remountApp() {
+  cleanup();
+  store.dispatch(baseApi.util.resetApiState());
+  showApp();
 }
 
 it('переключает светлую и тёмную тему в шапке, сохраняет выбор и восстанавливает его после повторного монтирования', async () => {
@@ -108,11 +109,10 @@ it('переключает светлую и тёмную тему в шапке
     'data-mantine-color-scheme',
     'dark',
   );
-  expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark');
+  expect(window.localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('dark');
   await screen.findByRole('button', { name: 'Включить светлую тему' });
 
-  cleanup();
-  showApp();
+  remountApp();
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
   expect(document.documentElement).toHaveAttribute(
     'data-mantine-color-scheme',
@@ -125,7 +125,7 @@ it('переключает светлую и тёмную тему в шапке
     'data-mantine-color-scheme',
     'light',
   );
-  expect(window.localStorage.getItem(STORAGE_KEY)).toBe('light');
+  expect(window.localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('light');
   await screen.findByRole('button', { name: 'Включить тёмную тему' });
 });
 
@@ -137,7 +137,7 @@ it.each([
 ] as const)(
   'при сохранённом значении %s применяет схему %s',
   async (stored, expectedScheme, expectedLabel) => {
-    window.localStorage.setItem(STORAGE_KEY, stored);
+    window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, stored);
     stubAuthenticatedFetch();
     showApp();
     await screen.findByRole('heading', { name: 'Нет доступных разделов' });
@@ -152,20 +152,8 @@ it.each([
 );
 
 it('не переключается в тёмную схему ОС при сохранённом значении auto', async () => {
-  window.localStorage.setItem(STORAGE_KEY, 'auto');
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    value: (query: string) => ({
-      matches: query === '(prefers-color-scheme: dark)',
-      media: query,
-      onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
-      removeEventListener() {},
-      dispatchEvent: () => false,
-    }),
-  });
+  window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, 'auto');
+  stubMatchMedia((query) => query === '(prefers-color-scheme: dark)');
   stubAuthenticatedFetch();
   showApp();
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
@@ -205,11 +193,11 @@ it('синхронизирует смену темы из другой вкла�
   stubAuthenticatedFetch();
   showApp();
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
-  window.localStorage.setItem(STORAGE_KEY, 'dark');
+  window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, 'dark');
   fireEvent(
     window,
     new StorageEvent('storage', {
-      key: STORAGE_KEY,
+      key: COLOR_SCHEME_STORAGE_KEY,
       newValue: 'dark',
       storageArea: window.localStorage,
     }),
@@ -223,7 +211,7 @@ it('синхронизирует смену темы из другой вкла�
   fireEvent(
     window,
     new StorageEvent('storage', {
-      key: STORAGE_KEY,
+      key: COLOR_SCHEME_STORAGE_KEY,
       newValue: 'auto',
       storageArea: window.localStorage,
     }),
@@ -236,7 +224,7 @@ it('синхронизирует смену темы из другой вкла�
 
 it('на странице входа применяет сохранённую тёмную тему без кнопки переключения', async () => {
   window.history.replaceState(null, '', '/login');
-  window.localStorage.setItem(STORAGE_KEY, 'dark');
+  window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, 'dark');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(null, { status: 401 })),
@@ -253,7 +241,7 @@ it('на странице входа применяет сохранённую �
 });
 
 it('на странице потери связи с сервером применяет сохранённую тёмную тему без кнопки переключения', async () => {
-  window.localStorage.setItem(STORAGE_KEY, 'dark');
+  window.localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, 'dark');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => {
