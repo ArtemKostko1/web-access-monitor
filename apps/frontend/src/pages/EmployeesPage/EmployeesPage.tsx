@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { Button, Group, Select, Text, TextInput } from '@mantine/core';
 import { useEmployeesQuery } from '../../api/employees-api';
+import { useCurrentAccountQuery } from '../../api/auth-api';
 import type { Employee, EmployeeQuery, SortBy } from '../../types/employee';
 import type { Role } from '../../types/role';
 import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../../constants/pagination';
@@ -14,6 +16,10 @@ import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
+import { EditEmployeeModal } from '../../components/EditEmployeeModal/EditEmployeeModal';
+import { BlockEmployeeModal } from '../../components/BlockEmployeeModal/BlockEmployeeModal';
+import { DeleteEmployeeModal } from '../../components/DeleteEmployeeModal/DeleteEmployeeModal';
+import { TableActions } from '../../components/ui/TableActions/TableActions';
 
 export function EmployeesPage({
   accessToken,
@@ -23,17 +29,33 @@ export function EmployeesPage({
   role?: string;
 }) {
   const [registering, setRegistering] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [blocking, setBlocking] = useState<Employee | null>(null);
+  const [deleting, setDeleting] = useState<Employee | null>(null);
   const [created, setCreated] = useState(false);
+  const account = useCurrentAccountQuery(
+    role === 'ADMIN' ? accessToken : skipToken,
+  );
+  const [blockPending, setBlockPending] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: DEFAULT_DIRECTORY_PAGE_SIZE,
     sortBy: 'fullName',
     order: 'asc',
   });
-  const { data, isLoading, isFetching, isError } = useEmployeesQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useEmployeesQuery({
     params: query,
     accessToken,
   });
+  const [lastSyncedData, setLastSyncedData] = useState(data);
+  if (data !== lastSyncedData) {
+    setLastSyncedData(data);
+    if (query.page > 1 && data && data.items.length === 0 && data.total > 0) {
+      setQuery((current) =>
+        current.page > 1 ? { ...current, page: current.page - 1 } : current,
+      );
+    }
+  }
   useTableLoadError(isError, 'Не удалось загрузить список сотрудников');
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
@@ -75,7 +97,7 @@ export function EmployeesPage({
       new Date(x.createdAt).toLocaleDateString('ru-RU'),
     ),
   ];
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
+  const pages = data?.pages ?? 1;
   return (
     <div className={styles.page}>
       {registering && role === 'ADMIN' && (
@@ -93,7 +115,34 @@ export function EmployeesPage({
           }}
         />
       )}
+      {editing && role === 'ADMIN' && (
+        <EditEmployeeModal
+          employee={editing}
+          accessToken={accessToken}
+          onClose={() => setEditing(null)}
+          onUnavailable={() => {
+            setEditing(null);
+            void refetch();
+          }}
+        />
+      )}
+      {blocking && role === 'ADMIN' && (
+        <BlockEmployeeModal
+          employee={blocking}
+          accessToken={accessToken}
+          onPendingChange={setBlockPending}
+          onClose={() => setBlocking(null)}
+        />
+      )}
+      {deleting && role === 'ADMIN' && (
+        <DeleteEmployeeModal
+          employee={deleting}
+          accessToken={accessToken}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       <DataTable
+        rowClassName={(item) => (item.blocked ? styles.blockedRow : undefined)}
         title="Сотрудники"
         visibleRows={query.pageSize}
         scrollResetKey={`${query.page}:${query.pageSize}`}
@@ -101,6 +150,26 @@ export function EmployeesPage({
         showEmptyState={data !== undefined && !isFetching && !isError}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
+        actions={
+          role === 'ADMIN'
+            ? (item) => {
+                const currentId = account.data?.id;
+                const isOwnRow =
+                  currentId !== undefined && currentId === item.id;
+                return (
+                  <TableActions
+                    onEdit={() => setEditing(item)}
+                    onToggleBlock={
+                      isOwnRow ? undefined : () => setBlocking(item)
+                    }
+                    onDelete={isOwnRow ? undefined : () => setDeleting(item)}
+                    blocked={item.blocked}
+                    blockDisabled={blockPending && blocking?.id === item.id}
+                  />
+                );
+              }
+            : undefined
+        }
         headerAction={
           role === 'ADMIN' && (
             <Button

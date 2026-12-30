@@ -50,6 +50,7 @@ it('показывает сотрудников из API', async () => {
                     total: 1,
                     page: 1,
                     pageSize: 20,
+                    pages: 1,
                   },
           ),
           { headers: { 'Content-Type': 'application/json' } },
@@ -110,6 +111,7 @@ it('передаёт пагинацию, сортировку и фильтры 
           total: 40,
           page: Number(url.searchParams.get('page')),
           pageSize: 20,
+          pages: 2,
         }),
         { headers: { 'Content-Type': 'application/json' } },
       );
@@ -175,7 +177,7 @@ it('выбирает подразделение из списка и фильт�
               { id: 7, name: 'Разработка' },
               { id: 9, name: 'Поддержка' },
             ]
-          : { items: [], total: 0, page: 1, pageSize: 20 };
+          : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -233,7 +235,7 @@ it('сохраняет страницу и фильтры при обновле�
       const body =
         path.endsWith('/departments') || path.endsWith('/roles')
           ? []
-          : { items: [], total: 0, page: 1, pageSize: 20 };
+          : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -297,7 +299,7 @@ it('пустая таблица сотрудников не сообщает о�
         new Response(
           JSON.stringify(
             new URL(request.url).pathname.endsWith('/users')
-              ? { items: [], total: 0, page: 1, pageSize: 20 }
+              ? { items: [], total: 0, page: 1, pageSize: 20, pages: 1 }
               : [],
           ),
           { headers: { 'Content-Type': 'application/json' } },
@@ -344,6 +346,10 @@ it('выбирает число сотрудников в футере и отп
         total: 100,
         page: Number(url.searchParams.get('page')),
         pageSize: Number(url.searchParams.get('pageSize')),
+        pages: Math.max(
+          1,
+          Math.ceil(100 / Number(url.searchParams.get('pageSize'))),
+        ),
       });
     }),
   );
@@ -383,7 +389,13 @@ it('пустая таблица не выводит ошибки справоч�
     'fetch',
     vi.fn(async (request: Request) =>
       new URL(request.url).pathname.endsWith('/users')
-        ? Response.json({ items: [], total: 0, page: 1, pageSize: 15 })
+        ? Response.json({
+            items: [],
+            total: 0,
+            page: 1,
+            pageSize: 15,
+            pages: 1,
+          })
         : new Response(null, { status: 503 }),
     ),
   );
@@ -404,4 +416,75 @@ it('пустая таблица не выводит ошибки справоч�
     await screen.findByText('Повторить загрузку подразделений'),
   ).toBeVisible();
   expect(screen.queryAllByText(/Не удалось загрузить/)).toHaveLength(0);
+});
+
+it('использует серверное число страниц и показывает свою строку первой на следующих страницах', async () => {
+  const self = {
+    id: 11,
+    fullName: 'Яснов Админ',
+    username: 'self_admin',
+    department: 'Отдел',
+    departmentId: 1,
+    role: 'ADMIN',
+    roleTitle: 'Администратор',
+    blocked: false,
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const other = {
+    ...self,
+    id: 22,
+    fullName: 'Абрамов Иван',
+    username: 'other_user',
+    role: 'EMPLOYEE',
+    roleTitle: 'Сотрудник',
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      if (path.endsWith('/auth/me'))
+        return Response.json({ id: 11, role: 'ADMIN' });
+      if (path.endsWith('/departments') || path.endsWith('/roles'))
+        return Response.json([]);
+      const page = Number(url.searchParams.get('page') ?? 1);
+      return Response.json({
+        items: page === 1 ? [self, other] : [self, other],
+        total: 30,
+        page,
+        pageSize: 15,
+        pages: 3,
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup();
+  await screen.findByText('Яснов Админ');
+  expect(screen.getByRole('button', { name: '3' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: '2' }));
+  await vi.waitFor(() => {
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Яснов Админ');
+    expect(rows[2]).toHaveTextContent('Абрамов Иван');
+  });
+  const rows = screen.getAllByRole('row');
+  expect(
+    rows[1].querySelector('button[aria-label="Заблокировать"]'),
+  ).toBeNull();
+  expect(
+    rows[2].querySelector('button[aria-label="Заблокировать"]'),
+  ).not.toBeNull();
 });

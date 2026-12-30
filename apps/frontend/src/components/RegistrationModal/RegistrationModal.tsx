@@ -1,17 +1,10 @@
 import { useState } from 'react';
-import {
-  Button,
-  Group,
-  Modal,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Text, TextInput } from '@mantine/core';
 import { useCreateEmployeeMutation } from '../../api/employees-api';
 import type { Role } from '../../types/role';
-import { useDepartmentsQuery } from '../../api/departments-api';
-import { useRolesQuery } from '../../api/roles-api';
+import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
+import { DirectoryModalForm } from '../ui/DirectoryModalForm/DirectoryModalForm';
+import { EmployeeDepartmentRoleFields } from '../EmployeeDepartmentRoleFields/EmployeeDepartmentRoleFields';
 
 /** Opens the registration form; onSuccess receives the username after the account is created. */
 export function RegistrationModal({
@@ -29,9 +22,12 @@ export function RegistrationModal({
   const [role, setRole] = useState<Role | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
-  const departments = useDepartmentsQuery(accessToken);
-  const roles = useRolesQuery(accessToken);
-  const [create, { isLoading }] = useCreateEmployeeMutation();
+  const [create] = useCreateEmployeeMutation();
+  const isDirty =
+    fullName.trim() !== '' ||
+    username !== '' ||
+    departmentId !== null ||
+    role !== null;
   const submit = async () => {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Обязательное поле';
@@ -54,45 +50,12 @@ export function RegistrationModal({
       }).unwrap();
       onSuccess(username);
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        error.status === 409
-      )
-        setErrors({ username: 'Этот логин уже занят' });
-      else if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        error.status === 400 &&
-        'data' in error &&
-        typeof error.data === 'object' &&
-        error.data !== null &&
-        'message' in error.data &&
-        error.data.message === 'Подразделение не найдено'
-      )
+      const status = getApiErrorStatus(error);
+      const message = getApiErrorDetail(error);
+      if (status === 409) setErrors({ username: 'Этот логин уже занят' });
+      else if (status === 400 && message === 'Подразделение не найдено')
         setErrors({ departmentId: 'Подразделение не найдено' });
-      else if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        error.status === 400 &&
-        'data' in error &&
-        typeof error.data === 'object' &&
-        error.data !== null &&
-        'message' in error.data &&
-        (typeof error.data.message === 'string' ||
-          (Array.isArray(error.data.message) &&
-            error.data.message.every(
-              (item: unknown) => typeof item === 'string',
-            )))
-      )
-        setServerError(
-          Array.isArray(error.data.message)
-            ? error.data.message.join('. ')
-            : error.data.message,
-        );
+      else if (status === 400 && message) setServerError(message);
       else
         setServerError(
           'Не удалось создать сотрудника. Проверьте данные и попробуйте снова',
@@ -100,87 +63,41 @@ export function RegistrationModal({
     }
   };
   return (
-    <Modal
-      centered
-      opened
-      onClose={onClose}
+    <DirectoryModalForm
       title="Новый сотрудник"
-      closeOnClickOutside={!isLoading}
-      closeOnEscape={!isLoading}
-      withCloseButton={!isLoading}
+      isDirty={isDirty}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel="Создать"
+      stackId="registration-form"
+      discardStackId="registration-discard"
     >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <Stack>
-          <TextInput
-            label="ФИО"
-            value={fullName}
-            onChange={(e) => setFullName(e.currentTarget.value)}
-            error={errors.fullName}
-          />
-          <TextInput
-            label="Логин"
-            value={username}
-            onChange={(e) => setUsername(e.currentTarget.value)}
-            error={errors.username}
-          />
-          <Select
-            label="Подразделение"
-            searchable
-            data={(departments.data ?? []).map((x) => ({
-              value: String(x.id),
-              label: x.name,
-            }))}
-            value={departmentId}
-            onChange={setDepartmentId}
-            disabled={departments.isLoading || departments.isError}
-            error={
-              departments.isError
-                ? 'Не удалось загрузить подразделения'
-                : errors.departmentId
-            }
-          />
-          {departments.isError && (
-            <Button variant="subtle" onClick={() => void departments.refetch()}>
-              Повторить загрузку подразделений
-            </Button>
-          )}
-          <Select
-            label="Роль"
-            data={(roles.data ?? []).map((x) => ({
-              value: x.code,
-              label: x.title,
-            }))}
-            value={role}
-            onChange={(value) => setRole(value as Role | null)}
-            disabled={roles.isLoading || roles.isError}
-            error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
-          />
-          {roles.isError && (
-            <Button variant="subtle" onClick={() => void roles.refetch()}>
-              Повторить загрузку ролей
-            </Button>
-          )}
-          {serverError && (
-            <Text role="alert" c="red">
-              {serverError}
-            </Text>
-          )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose} disabled={isLoading}>
-              Отмена
-            </Button>
-            <Button type="submit" loading={isLoading}>
-              Создать
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+      <TextInput
+        label="ФИО"
+        value={fullName}
+        onChange={(e) => setFullName(e.currentTarget.value)}
+        error={errors.fullName}
+      />
+      <TextInput
+        label="Логин"
+        value={username}
+        onChange={(e) => setUsername(e.currentTarget.value)}
+        error={errors.username}
+      />
+      <EmployeeDepartmentRoleFields
+        accessToken={accessToken}
+        departmentId={departmentId}
+        role={role}
+        departmentError={errors.departmentId}
+        roleError={errors.role}
+        onDepartmentChange={setDepartmentId}
+        onRoleChange={setRole}
+      />
+      {serverError && (
+        <Text role="alert" c="red">
+          {serverError}
+        </Text>
+      )}
+    </DirectoryModalForm>
   );
 }

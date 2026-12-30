@@ -16,7 +16,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, showEmptyState controls the empty message, and visibleRows sets the target page-size row count for CSS row sizing. Row selection is toggled by clicking a row and cleared with Escape when no dialog is open. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, showEmptyState controls the empty message, and visibleRows sets the target page-size row count for CSS row sizing. Optional rowClassName assigns a row class per record (for example to highlight blocked rows). Row selection is toggled by clicking a row and cleared with Escape when no dialog is open. */
 export function DataTable<T>({
   title,
   columns,
@@ -29,6 +29,7 @@ export function DataTable<T>({
   scrollResetKey,
   showEmptyState = true,
   visibleRows,
+  rowClassName,
 }: {
   title: string;
   columns: TableColumn<T>[];
@@ -38,6 +39,7 @@ export function DataTable<T>({
   tools?: ReactNode;
   actions?: (record: T) => ReactNode;
   footer?: ReactNode;
+  rowClassName?: (record: T) => string | undefined;
   scrollResetKey?: string;
   showEmptyState?: boolean;
   visibleRows?: number;
@@ -115,6 +117,7 @@ export function DataTable<T>({
             {records.map((record) => (
               <tr
                 key={recordKey(record)}
+                className={rowClassName?.(record)}
                 aria-selected={selectedKey === recordKey(record)}
                 onClick={(event) => {
                   if (

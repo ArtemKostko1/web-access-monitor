@@ -24,7 +24,7 @@ paths:
           description: ""
       security:
         - access-token: []
-      summary: Получить роль текущей учётной записи
+      summary: Получить идентификатор и роль текущей учётной записи
       tags: &a2
         - Авторизация
   /api/auth/login:
@@ -178,7 +178,10 @@ paths:
       tags: *a2
   /api/users:
     get:
-      description: Требуется роль ADMIN или ANALYST.
+      description: Требуется роль ADMIN или ANALYST. При pageSize от 2 строка текущего
+        сотрудника выводится первой на каждой существующей странице, если
+        подходит под фильтры; при pageSize=1 применяется обычная сортировка и
+        пагинация.
       operationId: UsersController_list
       parameters:
         - name: page
@@ -297,9 +300,78 @@ paths:
       security: *a5
       summary: Создать учётную запись
       tags: *a6
+  /api/users/{id}:
+    patch:
+      description: Требуется роль ADMIN. Изменение подразделения сохраняется как
+        перевод сотрудника. Логин не изменяется.
+      operationId: UsersController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: Некорректные данные или подразделение не найдено
+        "401": *a3
+        "403": *a4
+        "404":
+          description: Сотрудник не найден
+        "409":
+          description: Нельзя удалить, заблокировать или понизить роль последнего
+            активного администратора
+      security: *a5
+      summary: Изменить сотрудника
+      tags: *a6
+    delete:
+      description: "Требуется роль ADMIN. Мягко удаляет сотрудника: исключает из
+        списка действующих и прекращает доступ к системе с сохранением
+        исторических и аналитических данных. Логин остаётся занятым.
+        Самоудаление и удаление последнего активного администратора запрещены."
+      operationId: UsersController_delete
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "204":
+          description: Сотрудник удалён
+        "400":
+          description: Некорректный идентификатор сотрудника
+        "401": *a3
+        "403": *a4
+        "404":
+          description: Сотрудник не найден
+        "409":
+          description: Нельзя удалить собственную учётную запись или нельзя удалить,
+            заблокировать или понизить роль последнего активного администратора
+      security: *a5
+      summary: Удалить сотрудника
+      tags: *a6
   /api/users/{id}/blocked:
     patch:
-      description: Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.
+      description: Требуется роль ADMIN. Блокировка прекращает доступ учётной записи и
+        отзывает её refresh-сессии. Самоблокировка и блокировка последнего
+        активного администратора запрещены.
       operationId: UsersController_setBlocked
       parameters:
         - name: id
@@ -327,9 +399,12 @@ paths:
         "401": *a3
         "403": *a4
         "404":
-          description: ""
+          description: Сотрудник не найден
+        "409":
+          description: Нельзя заблокировать собственную учётную запись или нельзя удалить,
+            заблокировать или понизить роль последнего активного администратора
       security: *a5
-      summary: Заблокировать или возобновить доступ
+      summary: Заблокировать или разблокировать сотрудника
       tags: *a6
   /api/roles:
     get:
@@ -846,10 +921,14 @@ components:
     CurrentAccountDto:
       type: object
       properties:
+        id:
+          type: integer
+          minimum: 1
         role:
           allOf:
             - $ref: "#/components/schemas/Role"
       required:
+        - id
         - role
     LoginDto:
       type: object
@@ -935,11 +1014,15 @@ components:
           type: number
         pageSize:
           type: number
+        pages:
+          type: integer
+          minimum: 1
       required:
         - items
         - total
         - page
         - pageSize
+        - pages
     CreateUserDto:
       type: object
       properties:
@@ -955,6 +1038,8 @@ components:
           type: string
           example: Иван Иванов
           pattern: ^(?![\s\S]*[\r\n\u0085\u2028\u2029])
+          description: Обязательное ФИО в одну строку; не более 150 символов после обрезки
+            пробелов по краям (сервер сохраняет значение без пробелов по краям)
         role:
           allOf:
             - $ref: "#/components/schemas/Role"
@@ -984,6 +1069,26 @@ components:
         - username
         - role
         - blocked
+    UpdateUserDto:
+      type: object
+      properties:
+        departmentId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        fullName:
+          type: string
+          example: Иван Иванов
+          pattern: ^(?![\s\S]*[\r\n\u0085\u2028\u2029])
+          description: Обязательное ФИО в одну строку; не более 150 символов после обрезки
+            пробелов по краям (сервер сохраняет значение без пробелов по краям)
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+      required:
+        - departmentId
+        - fullName
+        - role
     SetBlockedDto:
       type: object
       properties:

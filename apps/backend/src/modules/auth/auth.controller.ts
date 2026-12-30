@@ -53,17 +53,19 @@ type CookieResponse = {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  /** Returns the authenticated account's current role. */
+  /** Returns the authenticated account's identifier and current role. */
   @Get('me')
   @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Получить роль текущей учётной записи' })
+  @ApiOperation({
+    summary: 'Получить идентификатор и роль текущей учётной записи',
+  })
   @ApiOkResponse({ type: CurrentAccountDto })
   @ApiUnauthorizedResponse()
   @ApiForbiddenResponse()
   currentAccount(
-    @Req() request: { user: CurrentAccountDto },
+    @Req() request: { user: { id: number; role: CurrentAccountDto['role'] } },
   ): CurrentAccountDto {
-    return { role: request.user.role };
+    return { id: request.user.id, role: request.user.role };
   }
 
   /** Authenticates credentials and returns an access token while setting a refresh cookie. */

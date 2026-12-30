@@ -15,3 +15,7 @@
 .filters > * {
   min-width: 0;
 }
+.page .blockedRow,
+.page .blockedRow[aria-selected='true'] {
+  background-color: var(--mantine-color-red-light);
+}

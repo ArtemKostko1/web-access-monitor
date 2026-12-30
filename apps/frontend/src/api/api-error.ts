@@ -30,3 +30,17 @@ export function getApiErrorMessage(error: unknown): string | undefined {
     ? error.data.message
     : undefined;
 }
+
+/** Extracts `data.message` as text: returns string messages directly or joins string arrays with '. '. */
+export function getApiErrorDetail(error: unknown): string | undefined {
+  const direct = getApiErrorMessage(error);
+  if (direct !== undefined) return direct;
+  if (!isRecord(error) || !isRecord(error.data)) return undefined;
+  const { message } = error.data;
+  if (
+    Array.isArray(message) &&
+    message.every((item): item is string => typeof item === 'string')
+  )
+    return message.join('. ');
+  return undefined;
+}

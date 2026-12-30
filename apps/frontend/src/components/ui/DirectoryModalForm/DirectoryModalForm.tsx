@@ -3,7 +3,7 @@ import { Button, Group, Modal, Stack } from '@mantine/core';
 import { useConfirmDiscard } from '../../../hooks/useConfirmDiscard';
 import { DiscardChangesModal } from '../DiscardChangesModal/DiscardChangesModal';
 
-/** Shared modal form shell for directory editors: handles submit loading, close guards while saving, and discard confirmation for dirty state. */
+/** Shared modal form shell for directory and employee editors: handles submit loading, close guards while saving, and discard confirmation for dirty state. */
 export function DirectoryModalForm({
   title,
   isDirty,
@@ -12,6 +12,7 @@ export function DirectoryModalForm({
   children,
   stackId = 'directory-form',
   discardStackId = 'discard-confirmation',
+  submitLabel = 'Сохранить',
 }: {
   title: string;
   isDirty: boolean;
@@ -20,6 +21,7 @@ export function DirectoryModalForm({
   children: ReactNode;
   stackId?: string;
   discardStackId?: string;
+  submitLabel?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const { confirmDiscard, requestClose, stay, discard } = useConfirmDiscard(
@@ -62,7 +64,7 @@ export function DirectoryModalForm({
                 Отмена
               </Button>
               <Button type="submit" loading={loading}>
-                Сохранить
+                {submitLabel}
               </Button>
             </Group>
           </Stack>

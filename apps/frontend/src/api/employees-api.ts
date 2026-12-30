@@ -1,9 +1,10 @@
 import { baseApi } from './base-api';
-import type { Role } from '../types/role';
 import type {
   CreateEmployee,
+  EmployeeAccount,
   EmployeeQuery,
   EmployeesPageResult,
+  UpdateEmployee,
 } from '../types/employee';
 
 const employeesApi = baseApi.injectEndpoints({
@@ -20,13 +21,7 @@ const employeesApi = baseApi.injectEndpoints({
       }),
     }),
     createEmployee: builder.mutation<
-      {
-        id: number;
-        fullName: string;
-        username: string;
-        role: Role;
-        blocked: boolean;
-      },
+      EmployeeAccount,
       CreateEmployee & { accessToken: string }
     >({
       extraOptions: { skipServerUnavailableEvent: true },
@@ -38,6 +33,49 @@ const employeesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (result) => (result ? ['Employees'] : []),
     }),
+    updateEmployee: builder.mutation<
+      EmployeeAccount,
+      UpdateEmployee & { id: number; accessToken: string }
+    >({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ accessToken, id, ...body }) => ({
+        url: `users/${id}`,
+        method: 'PATCH',
+        body,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+    }),
+    setEmployeeBlocked: builder.mutation<
+      EmployeeAccount,
+      { id: number; blocked: boolean; accessToken: string }
+    >({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ accessToken, id, blocked }) => ({
+        url: `users/${id}/blocked`,
+        method: 'PATCH',
+        body: { blocked },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+    }),
+    deleteEmployee: builder.mutation<void, { id: number; accessToken: string }>(
+      {
+        extraOptions: { skipServerUnavailableEvent: true },
+        query: ({ accessToken, id }) => ({
+          url: `users/${id}`,
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }),
+        invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+      },
+    ),
   }),
 });
-export const { useEmployeesQuery, useCreateEmployeeMutation } = employeesApi;
+export const {
+  useEmployeesQuery,
+  useCreateEmployeeMutation,
+  useUpdateEmployeeMutation,
+  useSetEmployeeBlockedMutation,
+  useDeleteEmployeeMutation,
+} = employeesApi;

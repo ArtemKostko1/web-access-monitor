@@ -33,6 +33,7 @@ export interface EmployeesPageResult {
   total: number;
   page: number;
   pageSize: number;
+  pages: number;
 }
 
 export interface CreateEmployee {
@@ -40,4 +41,14 @@ export interface CreateEmployee {
   username: string;
   departmentId: number;
   role: Role;
+}
+
+export type UpdateEmployee = Omit<CreateEmployee, 'username'>;
+
+export interface EmployeeAccount {
+  id: number;
+  fullName: string;
+  username: string;
+  role: Role;
+  blocked: boolean;
 }
