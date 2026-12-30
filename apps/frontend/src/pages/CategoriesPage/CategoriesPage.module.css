@@ -18,9 +18,3 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.filters {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
-  gap: var(--mantine-spacing-md);
-}

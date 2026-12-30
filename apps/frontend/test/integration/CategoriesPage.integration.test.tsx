@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
 import { configureStore } from '@reduxjs/toolkit';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -100,18 +100,15 @@ it('сохраняет форму при конфликте и подтверж�
   await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
   expect(screen.getByLabelText('Название')).toHaveValue('Новости');
 });
-it('позволяет отфильтровать системную категорию', async () => {
+it('показывает системную категорию первой при сортировке в обоих направлениях', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify([
-            { id: 1, name: 'Не определено', isSystem: true },
-            { id: 2, name: 'Новости', isSystem: false },
-          ]),
-          { headers: { 'Content-Type': 'application/json' } },
-        ),
+    vi.fn(async () =>
+      Response.json([
+        { id: 2, name: 'Аналитика', isSystem: false },
+        { id: 1, name: 'Не определено', isSystem: true },
+        { id: 3, name: 'Новости', isSystem: false },
+      ]),
     ),
   );
   const store = configureStore({
@@ -126,15 +123,18 @@ it('позволяет отфильтровать системную катег�
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByText('Новости')).toBeInTheDocument();
-  await userEvent.selectOptions(
-    screen.getByLabelText('Тип категории'),
-    'system',
-  );
-  expect(screen.queryByText('Новости')).not.toBeInTheDocument();
-  expect(screen.getByText('Не определено')).toBeInTheDocument();
+  await screen.findByText('Аналитика');
+  const names = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.textContent);
+  expect(names()).toEqual(['Не определено', 'Аналитика', 'Новости']);
+  expect(screen.queryByLabelText('Тип категории')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Название/ }));
+  expect(names()).toEqual(['Не определено', 'Новости', 'Аналитика']);
 });
-it('показывает пустой список без уведомления об ошибке и размещает фильтры вместе', async () => {
+it('показывает пустой список без уведомления об ошибке', async () => {
   const { notifications } = await import('@mantine/notifications');
   const show = vi.spyOn(notifications, 'show');
   vi.stubGlobal(
@@ -165,13 +165,43 @@ it('показывает пустой список без уведомления
     ).toBe(true),
   );
   expect(show).not.toHaveBeenCalled();
-  expect(
-    screen.getByLabelText('Поиск').closest('[data-category-filters]'),
-  ).toBe(
-    screen.getByLabelText('Тип категории').closest('[data-category-filters]'),
-  );
-  expect(
-    screen.getByLabelText('Поиск').closest('[data-category-filters]'),
-  ).not.toBeNull();
+  expect(screen.getByLabelText('Поиск')).toBeInTheDocument();
   show.mockRestore();
+});
+it('учитывает поиск и не повторяет системную категорию на следующей странице', async () => {
+  const items = [
+    { id: 1, name: 'Не определено', isSystem: true },
+    ...Array.from({ length: 21 }, (_, index) => ({
+      id: index + 2,
+      name: `Категория ${String(index).padStart(2, '0')}`,
+      isSystem: false,
+    })),
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(items)),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Не определено')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: '2' }));
+  expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
+  expect(screen.getByText('Категория 20')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Поиск'), 'категория 20');
+  expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
+  expect(screen.getByText('Категория 20')).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText('Поиск'));
+  await userEvent.type(screen.getByLabelText('Поиск'), 'не определено');
+  expect(screen.getByText('Не определено')).toBeInTheDocument();
+  expect(screen.queryByText('Категория 20')).not.toBeInTheDocument();
 });

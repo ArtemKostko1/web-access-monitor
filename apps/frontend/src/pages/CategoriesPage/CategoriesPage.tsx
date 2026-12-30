@@ -1,11 +1,5 @@
-﻿import { useEffect, useState } from 'react';
-import {
-  ActionIcon,
-  Button,
-  NativeSelect,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { ActionIcon, Button, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   useCategoriesQuery,
@@ -37,15 +31,10 @@ export function CategoriesPage({
   }, [categories.isError]);
   const [create] = useCreateCategoryMutation();
   const [update] = useUpdateCategoryMutation();
-  const [categoryType, setCategoryType] = useState('all');
   const [editing, setEditing] = useState<Category | null | undefined>(
     undefined,
   );
-  const list = useDirectoryList(
-    categories.data ?? [],
-    (item) =>
-      categoryType === 'all' || (categoryType === 'system') === item.isSystem,
-  );
+  const list = useDirectoryList(categories.data ?? [], (item) => item.isSystem);
   return (
     <>
       <div
@@ -73,28 +62,11 @@ export function CategoriesPage({
           }
           tools={
             <>
-              <div className={styles.filters} data-category-filters>
-                <TextInput
-                  label="Поиск"
-                  value={list.search}
-                  onChange={(e) => {
-                    list.setSearch(e.currentTarget.value);
-                  }}
-                />
-                <NativeSelect
-                  label="Тип категории"
-                  value={categoryType}
-                  onChange={(event) => {
-                    setCategoryType(event.currentTarget.value);
-                    list.setPage(1);
-                  }}
-                  data={[
-                    { value: 'all', label: 'Все' },
-                    { value: 'system', label: 'Системная' },
-                    { value: 'ordinary', label: 'Обычные' },
-                  ]}
-                />
-              </div>
+              <TextInput
+                label="Поиск"
+                value={list.search}
+                onChange={(event) => list.setSearch(event.currentTarget.value)}
+              />
               {categories.isLoading && <Text>Загрузка…</Text>}
               {categories.isError && (
                 <Text role="alert">Не удалось загрузить категории</Text>
