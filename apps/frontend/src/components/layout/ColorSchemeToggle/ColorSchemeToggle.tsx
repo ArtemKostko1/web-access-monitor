@@ -20,7 +20,9 @@ const iconProps = {
 
 /** Toggles between light and dark color schemes persisted by Mantine in localStorage. */
 export function ColorSchemeToggle() {
-  const { toggleColorScheme } = useMantineColorScheme({ keepTransitions: true });
+  const { toggleColorScheme } = useMantineColorScheme({
+    keepTransitions: true,
+  });
   const computedColorScheme = useComputedColorScheme('light');
   const isDark = computedColorScheme === 'dark';
   const label = isDark ? 'Включить светлую тему' : 'Включить тёмную тему';
