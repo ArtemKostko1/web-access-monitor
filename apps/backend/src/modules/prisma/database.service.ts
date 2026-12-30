@@ -7,31 +7,36 @@ import { PrismaClient } from '../../generated/prisma/client.js';
 const recoveryAttempts = 30;
 const recoveryRetryDelayMs = 1000;
 
-function isRecovering(error: unknown): boolean {
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !('code' in error) ||
-    error.code !== 'P2010' ||
-    !('meta' in error)
-  )
-    return false;
+function getDriverOriginalCode(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null || !('meta' in error))
+    return undefined;
   const meta = error.meta;
   if (
     typeof meta !== 'object' ||
     meta === null ||
     !('driverAdapterError' in meta)
   )
-    return false;
+    return undefined;
   const adapter = meta.driverAdapterError;
   if (typeof adapter !== 'object' || adapter === null || !('cause' in adapter))
-    return false;
+    return undefined;
   const cause = adapter.cause;
+  if (
+    typeof cause !== 'object' ||
+    cause === null ||
+    !('originalCode' in cause)
+  )
+    return undefined;
+  return cause.originalCode;
+}
+
+function isRecovering(error: unknown): boolean {
   return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    'originalCode' in cause &&
-    cause.originalCode === '57P03'
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'P2010' &&
+    getDriverOriginalCode(error) === '57P03'
   );
 }
 

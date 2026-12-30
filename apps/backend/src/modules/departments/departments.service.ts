@@ -140,64 +140,24 @@ export class DepartmentsService {
     }
   }
 
-  /** Transfers the current employees and soft-deletes the department atomically. */
-  async delete(
-    id: number,
-    transfers: { employeeId: number; departmentId: number }[],
-    actorId: number,
-  ): Promise<void> {
-    try {
-      await this.db.$transaction(
-        async (tx) => {
-          const targetIds = [
-            ...new Set(transfers.map((transfer) => transfer.departmentId)),
-          ];
-          const ids = [...new Set([id, ...targetIds])].sort((a, b) => a - b);
-          const locked = await tx.$queryRaw<
-            { id: number }[]
-          >`SELECT id FROM departments WHERE id = ANY(${ids}::int[]) AND "deletedAt" IS NULL ORDER BY id FOR UPDATE`;
-          if (!locked.some((row) => row.id === id))
-            throw new NotFoundException('Подразделение не найдено');
-          if (targetIds.includes(id) || locked.length !== ids.length)
-            throw new ConflictException('Целевое подразделение недоступно');
-          const current = await tx.$queryRaw<
-            { id: number }[]
-          >`SELECT id FROM "User" WHERE "departmentId" = ${id} AND "deletedAt" IS NULL ORDER BY id FOR UPDATE`;
-          const requested = new Set(
-            transfers.map((transfer) => transfer.employeeId),
-          );
-          if (
-            requested.size !== transfers.length ||
-            current.length !== requested.size ||
-            current.some((user) => !requested.has(user.id))
-          )
-            throw new ConflictException('Состав подразделения изменился');
-          for (const transfer of transfers) {
-            await tx.user.update({
-              where: { id: transfer.employeeId },
-              data: { departmentId: transfer.departmentId },
-            });
-            await tx.departmentTransfer.create({
-              data: {
-                employeeId: transfer.employeeId,
-                fromDepartmentId: id,
-                toDepartmentId: transfer.departmentId,
-                actorId,
-              },
-            });
-          }
-          await tx.department.update({
-            where: { id },
-            data: { deletedAt: new Date() },
-          });
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (error) {
-      if (this.hasCode(error, 'P2034'))
+  /** Soft-deletes an empty department in its own transaction and rejects departments with active employees. */
+  async delete(id: number): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<
+        { id: number }[]
+      >`SELECT id FROM departments WHERE id = ${id} AND "deletedAt" IS NULL FOR UPDATE`;
+      if (!locked.length)
+        throw new NotFoundException('Подразделение не найдено');
+      const activeEmployees = await tx.$queryRaw<
+        { id: number }[]
+      >`SELECT id FROM "User" WHERE "departmentId" = ${id} AND "deletedAt" IS NULL LIMIT 1 FOR UPDATE`;
+      if (activeEmployees.length)
         throw new ConflictException('Состав подразделения изменился');
-      throw error;
-    }
+      await tx.department.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+    });
   }
   private hasCode(error: unknown, code: string): boolean {
     return (

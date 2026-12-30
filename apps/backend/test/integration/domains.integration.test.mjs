@@ -178,6 +178,13 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       'https:///example.com',
       'http:////example.com',
       'http://[::1]',
+      '//example.com',
+      '/path',
+      'example.com/path',
+      'example.com?x=1',
+      'example.com#frag',
+      'https://user:pass@example.com',
+      'example.com\\path',
     ])
       assert.equal((await create(name)).status, 400, name);
     const category = await request('/categories', {
@@ -245,7 +252,7 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal((await request('/domains?limit=20', { token })).status, 400);
   });
-  it('supports 15 domains per page without changing the existing API default', async () => {
+  it('enforces pagination and sort contracts for domains', async () => {
     const token = (await login()).body.accessToken;
     await Promise.all(
       Array.from({ length: 17 }, (_, index) =>
@@ -256,24 +263,99 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
         }),
       ),
     );
-    const first = await request('/domains?search=rowsize&limit=15&page=1', {
-      token,
-    });
-    const second = await request('/domains?search=rowsize&limit=15&page=2', {
-      token,
-    });
+    const rowsizeNames = Array.from(
+      { length: 17 },
+      (_, index) => `rowsize${String(index).padStart(2, '0')}.example`,
+    );
     const defaultPage = await request('/domains?search=rowsize', { token });
-    assert.equal(first.status, 200);
-    assert.equal(first.body.total, 17);
-    assert.equal(first.body.items.length, 15);
-    assert.equal(second.status, 200);
-    assert.equal(second.body.items.length, 2);
+    assert.equal(defaultPage.status, 200);
+    assert.equal(defaultPage.body.total, 17);
     assert.equal(defaultPage.body.items.length, 10);
+    assert.deepEqual(
+      defaultPage.body.items.map((item) => item.name),
+      rowsizeNames.slice(0, 10),
+    );
     for (const limit of [10, 25, 50]) {
+      const result = await request(`/domains?search=rowsize&limit=${limit}`, {
+        token,
+      });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.items.length, Math.min(limit, 17));
+    }
+    for (const query of [
+      'limit=15',
+      'limit=20',
+      'sort=id',
+      'sort=unknown',
+      'page=0',
+      'categoryId=0',
+    ]) {
       assert.equal(
-        (await request(`/domains?search=rowsize&limit=${limit}`, { token }))
-          .status,
-        200,
+        (await request(`/domains?search=rowsize&${query}`, { token })).status,
+        400,
+        query,
+      );
+    }
+    const byNameDesc = await request(
+      '/domains?search=rowsize&sort=name&direction=desc',
+      { token },
+    );
+    assert.deepEqual(
+      byNameDesc.body.items.map((item) => item.name),
+      [...rowsizeNames].reverse().slice(0, 10),
+    );
+    const sortCatA = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'sort-cat-a' },
+      })
+    ).body;
+    const sortCatB = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'sort-cat-b' },
+      })
+    ).body;
+    for (const [index, categoryId] of [
+      sortCatB.id,
+      sortCatA.id,
+      sortCatB.id,
+      sortCatA.id,
+    ].entries()) {
+      await request('/domains', {
+        method: 'POST',
+        token,
+        body: { name: `sort-cat-dom-${index}.example`, categoryId },
+      });
+    }
+    const byCategory = await request(
+      '/domains?search=sort-cat-dom&sort=category&direction=asc&limit=25',
+      { token },
+    );
+    assert.equal(byCategory.status, 200);
+    assert.deepEqual(
+      byCategory.body.items.map((item) => item.category.name),
+      ['sort-cat-a', 'sort-cat-a', 'sort-cat-b', 'sort-cat-b'],
+    );
+
+    for (const id of ['0', '-1', '2147483648', 'abc']) {
+      assert.equal(
+        (
+          await request(`/domains/${id}`, {
+            method: 'PATCH',
+            token,
+            body: { name: 'range.example' },
+          })
+        ).status,
+        400,
+        id,
+      );
+      assert.equal(
+        (await request(`/domains/${id}`, { method: 'DELETE', token })).status,
+        400,
+        id,
       );
     }
   });
@@ -551,16 +633,97 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     });
     assert.equal(snapshot.name, 'Классификация');
   });
-  it('returns domains in identifier order when sorting is cleared', async () => {
+  it('rejects protocol-relative and path garbage in classify without creating rows and survives concurrent parent registration', async () => {
+    const { DomainsService } =
+      await import('../../dist/modules/domains/domains.service.js');
+    const domains = app.get(DomainsService);
     const token = (await login()).body.accessToken;
-    for (const name of ['zsort.example', 'asort.example'])
-      await request('/domains', { method: 'POST', token, body: { name } });
-    const result = await request('/domains?search=sort.example&sort=id', {
-      token,
-    });
-    assert.deepEqual(
-      result.body.items.map((item) => item.name),
-      ['zsort.example', 'asort.example'],
+    const system = (await request('/categories', { token })).body.find(
+      (item) => item.isSystem,
     );
+    for (const address of [
+      '//garbage-protocol.example',
+      '/garbage-path',
+      'garbage-path.example/sub',
+      'garbage-query.example?x=1',
+      'garbage-fragment.example#top',
+    ]) {
+      assert.deepEqual(await domains.classify(address), {
+        id: system.id,
+        name: system.name,
+      });
+    }
+    for (const query of [
+      'garbage-protocol.example',
+      'garbage-path.example',
+      'garbage-query.example',
+      'garbage-fragment.example',
+    ]) {
+      assert.equal(
+        (await request(`/domains?search=${query}`, { token })).body.total,
+        0,
+        query,
+      );
+    }
+
+    const category = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'Гонка родителя' },
+      })
+    ).body;
+    const concurrentResults = await Promise.all(
+      Array.from({ length: 8 }, async (_, index) => {
+        const parent = `race-parent-${index}.example`;
+        const sub = `sub.${parent}`;
+        const [created, classified] = await Promise.all([
+          request('/domains', {
+            method: 'POST',
+            token,
+            body: { name: parent, categoryId: category.id },
+          }),
+          domains.classify(sub),
+        ]);
+        assert.equal(created.status, 201);
+        return { sub, classified };
+      }),
+    );
+    for (const { sub, classified } of concurrentResults) {
+      const listed = (
+        await request(`/domains?search=${sub}`, { token })
+      ).body.items.filter((item) => item.name === sub);
+      assert.ok(listed.length <= 1);
+      if (listed.length === 1) {
+        assert.equal(listed[0].category.id, classified.id);
+      } else {
+        assert.equal(classified.id, category.id);
+      }
+    }
+
+    const registeredParent = (
+      await request('/domains', {
+        method: 'POST',
+        token,
+        body: { name: 'registered-first.example', categoryId: category.id },
+      })
+    ).body;
+    assert.ok(registeredParent.id);
+    const settled = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        domains.classify(`deep${index}.registered-first.example`),
+      ),
+    );
+    assert.ok(settled.every((item) => item.id === category.id));
+    for (let index = 0; index < 6; index++) {
+      assert.equal(
+        (
+          await request(`/domains?search=deep${index}.registered-first.example`, {
+            token,
+          })
+        ).body.total,
+        0,
+      );
+    }
   });
 });

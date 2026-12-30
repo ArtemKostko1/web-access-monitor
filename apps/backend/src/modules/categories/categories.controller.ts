@@ -1,5 +1,4 @@
-﻿import {
-  BadRequestException,
+import {
   Body,
   Controller,
   Delete,
@@ -25,6 +24,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { PositiveIntIdPipe } from '../../common/pipes/positive-int-id.pipe.js';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { Roles } from '../auth/guards/auth.guard.js';
 import {
@@ -42,6 +42,7 @@ import { CategoriesService } from './categories.service.js';
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}
+  /** Returns active categories to administrators and analysts. */
   @Get()
   @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOperation({
@@ -52,6 +53,7 @@ export class CategoriesController {
   list() {
     return this.categories.list();
   }
+  /** Creates an ordinary category for an administrator. */
   @Post()
   @ApiOperation({
     summary: 'Создать категорию',
@@ -65,6 +67,7 @@ export class CategoriesController {
   create(@Body() dto: CategoryNameDto) {
     return this.categories.create(dto.name);
   }
+  /** Renames an active ordinary category for an administrator. */
   @Patch(':id')
   @ApiOperation({
     summary: 'Переименовать категорию',
@@ -81,11 +84,13 @@ export class CategoriesController {
   @ApiConflictResponse({
     description: 'Дубликат названия или системная категория',
   })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: CategoryNameDto) {
-    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
-      throw new BadRequestException('Недопустимый идентификатор категории');
+  update(
+    @Param('id', ParseIntPipe, PositiveIntIdPipe) id: number,
+    @Body() dto: CategoryNameDto,
+  ) {
     return this.categories.update(id, dto.name);
   }
+  /** Soft-deletes a category and reassigns its domains for an administrator. */
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({
@@ -103,11 +108,9 @@ export class CategoriesController {
   @ApiNotFoundResponse()
   @ApiConflictResponse({ description: 'Системную категорию удалить нельзя' })
   remove(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIntPipe, PositiveIntIdPipe) id: number,
     @Body() dto: DeleteCategoryDto,
   ) {
-    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
-      throw new BadRequestException('Недопустимый идентификатор категории');
     return this.categories.remove(id, dto?.replacementCategoryId);
   }
 }

@@ -31,10 +31,10 @@ export class DomainQueryDto {
   @Min(1)
   @Max(2147483647)
   categoryId?: number;
-  @ApiPropertyOptional({ enum: ['name', 'category', 'id'], default: 'name' })
+  @ApiPropertyOptional({ enum: ['name', 'category'], default: 'name' })
   @IsOptional()
-  @IsIn(['name', 'category', 'id'])
-  sort?: 'name' | 'category' | 'id';
+  @IsIn(['name', 'category'])
+  sort?: 'name' | 'category';
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'asc' })
   @IsOptional()
   @IsIn(['asc', 'desc'])
@@ -46,9 +46,9 @@ export class DomainQueryDto {
   @Min(1)
   @Max(2147483647)
   page?: number;
-  @ApiPropertyOptional({ enum: [10, 15, 25, 50], default: 10 })
+  @ApiPropertyOptional({ enum: [10, 25, 50], default: 10 })
   @IsOptional()
   @Type(() => Number)
-  @IsIn([10, 15, 25, 50])
+  @IsIn([10, 25, 50])
   limit?: number;
 }

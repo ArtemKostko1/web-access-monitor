@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -21,9 +20,11 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { PositiveIntIdPipe } from '../../common/pipes/positive-int-id.pipe.js';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { Roles } from '../auth/guards/auth.guard.js';
 import {
@@ -67,12 +68,18 @@ export class DomainsController {
   /** Replaces an active domain name and category for an administrator. */
   @Patch(':id')
   @ApiOperation({ summary: 'Изменить домен', description: 'Требуется ADMIN.' })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
   @ApiOkResponse({ type: DomainDto })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
   @ApiConflictResponse()
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: SaveDomainDto) {
-    this.validateId(id);
+  update(
+    @Param('id', ParseIntPipe, PositiveIntIdPipe) id: number,
+    @Body() dto: SaveDomainDto,
+  ) {
     return this.domains.save(dto, id);
   }
   /** Soft-deletes an active domain for an administrator. */
@@ -82,15 +89,14 @@ export class DomainsController {
     summary: 'Удалить домен',
     description: 'Требуется ADMIN. Удаление мягкое.',
   })
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
   @ApiNoContentResponse()
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
-  remove(@Param('id', ParseIntPipe) id: number) {
-    this.validateId(id);
+  remove(@Param('id', ParseIntPipe, PositiveIntIdPipe) id: number) {
     return this.domains.remove(id);
-  }
-  private validateId(id: number) {
-    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
-      throw new BadRequestException('Недопустимый идентификатор домена');
   }
 }

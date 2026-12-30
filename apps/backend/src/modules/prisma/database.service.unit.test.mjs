@@ -48,19 +48,25 @@ describe('database startup', () => {
 
   it('does not retry unrelated database errors and releases the connection', async () => {
     const db = new DatabaseService();
-    let queries = 0;
-    let disconnected = false;
-    const failure = new Error('invalid credentials');
-    db.$connect = async () => {};
-    db.$disconnect = async () => {
-      disconnected = true;
-    };
-    db.$queryRaw = async () => {
-      queries++;
-      throw failure;
-    };
-    await assert.rejects(db.onModuleInit(), (error) => error === failure);
-    assert.equal(queries, 1);
-    assert.equal(disconnected, true);
+    for (const failure of [
+      new Error('invalid credentials'),
+      { code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: '23505' } } } },
+      { code: 'P2010', meta: { driverAdapterError: {} } },
+      { code: 'P2010', meta: null },
+    ]) {
+      let queries = 0;
+      let disconnected = false;
+      db.$connect = async () => {};
+      db.$disconnect = async () => {
+        disconnected = true;
+      };
+      db.$queryRaw = async () => {
+        queries++;
+        throw failure;
+      };
+      await assert.rejects(db.onModuleInit(), (error) => error === failure);
+      assert.equal(queries, 1);
+      assert.equal(disconnected, true);
+    }
   });
 });

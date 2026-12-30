@@ -769,7 +769,7 @@
         ]
       },
       "delete": {
-        "description": "Требуется роль ADMIN.",
+        "description": "Требуется роль ADMIN. Удаление пустого подразделения выполняется отдельной транзакцией без перевода сотрудников. Если в подразделении остались сотрудники, возвращается конфликт.",
         "operationId": "DepartmentsController_delete",
         "parameters": [
           {
@@ -783,16 +783,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteDepartmentDto"
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": ""
@@ -810,7 +800,7 @@
             "description": ""
           },
           "409": {
-            "description": "Состав подразделения изменился или целевое подразделение недоступно"
+            "description": "В подразделении остались сотрудники или состав изменился"
           }
         },
         "security": [
@@ -818,7 +808,7 @@
             "access-token": []
           }
         ],
-        "summary": "Удалить подразделение с переводом сотрудников",
+        "summary": "Удалить пустое подразделение",
         "tags": [
           "Подразделения"
         ]
@@ -1207,8 +1197,7 @@
               "type": "string",
               "enum": [
                 "name",
-                "category",
-                "id"
+                "category"
               ]
             }
           },
@@ -1244,7 +1233,6 @@
               "type": "number",
               "enum": [
                 10,
-                15,
                 25,
                 50
               ]
@@ -1341,7 +1329,9 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "number"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
             }
           }
         ],
@@ -1401,7 +1391,9 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "number"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
             }
           }
         ],
@@ -1830,36 +1822,6 @@
           "employeeIds",
           "departmentId"
         ]
-      },
-      "DepartmentTransferDto": {
-        "type": "object",
-        "properties": {
-          "employeeId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "departmentId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          }
-        },
-        "required": [
-          "employeeId",
-          "departmentId"
-        ]
-      },
-      "DeleteDepartmentDto": {
-        "type": "object",
-        "properties": {
-          "transfers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DepartmentTransferDto"
-            }
-          }
-        }
       },
       "CategoryDto": {
         "type": "object",

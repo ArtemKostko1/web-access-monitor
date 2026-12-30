@@ -6,12 +6,9 @@ import {
   Min,
   Max,
   IsArray,
-  ValidateNested,
-  IsOptional,
   ArrayMinSize,
   ArrayUnique,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 export class DepartmentDto {
   @ApiProperty({ type: 'integer', minimum: 1 })
@@ -53,28 +50,6 @@ export class DepartmentTransferHistoryDto {
   @ApiProperty({ type: DepartmentDto }) toDepartment!: DepartmentDto;
   @ApiProperty({ type: TransferPersonDto }) actor!: TransferPersonDto;
   @ApiProperty({ type: 'string', format: 'date-time' }) transferredAt!: Date;
-}
-
-export class DepartmentTransferDto {
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  employeeId!: number;
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  departmentId!: number;
-}
-
-export class DeleteDepartmentDto {
-  @ApiProperty({ type: [DepartmentTransferDto], required: false })
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DepartmentTransferDto)
-  transfers!: DepartmentTransferDto[];
 }
 
 export class TransferDepartmentEmployeesDto {

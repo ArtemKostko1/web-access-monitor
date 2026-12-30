@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -25,13 +24,13 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { PositiveIntIdPipe } from '../../common/pipes/positive-int-id.pipe.js';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
 import { Roles } from '../auth/guards/auth.guard.js';
 import {
   DepartmentDto,
   DepartmentNameDto,
   DepartmentEmployeeDto,
-  DeleteDepartmentDto,
   TransferDepartmentEmployeesDto,
   DepartmentTransferHistoryDto,
 } from './dto/department.dto.js';
@@ -46,6 +45,7 @@ import { DepartmentsService } from './departments.service.js';
 export class DepartmentsController {
   constructor(private readonly departments: DepartmentsService) {}
 
+  /** Lists active departments for administrators and analysts. */
   @Get()
   @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOperation({
@@ -57,6 +57,7 @@ export class DepartmentsController {
     return this.departments.list();
   }
 
+  /** Creates a department for an administrator. */
   @Post()
   @ApiOperation({
     summary: 'Создать подразделение',
@@ -71,6 +72,7 @@ export class DepartmentsController {
     return this.departments.create(dto.name);
   }
 
+  /** Renames an active department for an administrator. */
   @Patch(':id')
   @ApiOperation({
     summary: 'Изменить название подразделения',
@@ -87,13 +89,13 @@ export class DepartmentsController {
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
   update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIntPipe, PositiveIntIdPipe) id: number,
     @Body() dto: DepartmentNameDto,
   ) {
-    this.validateId(id);
     return this.departments.update(id, dto.name);
   }
 
+  /** Lists active employees of a department, including blocked accounts. */
   @Get(':id/employees')
   @ApiOperation({
     summary: 'Получить действующих сотрудников подразделения',
@@ -106,11 +108,11 @@ export class DepartmentsController {
   @ApiOkResponse({ type: DepartmentEmployeeDto, isArray: true })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
-  employees(@Param('id', ParseIntPipe) id: number) {
-    this.validateId(id);
+  employees(@Param('id', ParseIntPipe, PositiveIntIdPipe) id: number) {
     return this.departments.employees(id);
   }
 
+  /** Returns department transfer history, including deleted entities. */
   @Get('transfers/history')
   @ApiOperation({
     summary: 'Получить историю переводов сотрудников',
@@ -122,6 +124,7 @@ export class DepartmentsController {
     return this.departments.transferHistory();
   }
 
+  /** Immediately transfers selected active employees and persists their history. */
   @Post(':id/transfers')
   @HttpCode(204)
   @ApiOperation({
@@ -139,11 +142,10 @@ export class DepartmentsController {
     description: 'Состав или целевое подразделение изменились',
   })
   transfer(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIntPipe, PositiveIntIdPipe) id: number,
     @Body() dto: TransferDepartmentEmployeesDto,
     @Req() request: { user: { id: number } },
   ) {
-    this.validateId(id);
     return this.departments.transfer(
       id,
       dto.employeeIds,
@@ -152,11 +154,13 @@ export class DepartmentsController {
     );
   }
 
+  /** Soft-deletes an empty department in a separate transaction without transferring employees. */
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({
-    summary: 'Удалить подразделение с переводом сотрудников',
-    description: 'Требуется роль ADMIN.',
+    summary: 'Удалить пустое подразделение',
+    description:
+      'Требуется роль ADMIN. Удаление пустого подразделения выполняется отдельной транзакцией без перевода сотрудников. Если в подразделении остались сотрудники, возвращается конфликт.',
   })
   @ApiParam({
     name: 'id',
@@ -166,20 +170,9 @@ export class DepartmentsController {
   @ApiBadRequestResponse()
   @ApiNotFoundResponse()
   @ApiConflictResponse({
-    description:
-      'Состав подразделения изменился или целевое подразделение недоступно',
+    description: 'В подразделении остались сотрудники или состав изменился',
   })
-  delete(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: DeleteDepartmentDto,
-    @Req() request: { user: { id: number } },
-  ) {
-    this.validateId(id);
-    return this.departments.delete(id, dto?.transfers ?? [], request.user.id);
-  }
-
-  private validateId(id: number) {
-    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
-      throw new BadRequestException('Недопустимый идентификатор подразделения');
+  delete(@Param('id', ParseIntPipe, PositiveIntIdPipe) id: number) {
+    return this.departments.delete(id);
   }
 }

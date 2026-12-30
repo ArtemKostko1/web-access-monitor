@@ -423,7 +423,6 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
           await request('/departments/1', {
             method: 'DELETE',
             token: restrictedToken,
-            body: { transfers: [] },
           })
         ).status,
         403,
@@ -465,170 +464,197 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal((await request('/users', { token: employee })).status, 403);
     assert.equal((await request('/users')).status, 401);
   });
-  it('moves active employees and retains deleted employees when deleting a department', async () => {
+  it('rejects deletion of non-empty departments and keeps transfers separate and durable', async () => {
     const token = (await login()).body.accessToken;
-    const source = (
-      await request('/departments', {
-        method: 'POST',
-        token,
-        body: { name: 'Переводы источник' },
-      })
-    ).body;
-    const target = (
-      await request('/departments', {
-        method: 'POST',
-        token,
-        body: { name: 'Переводы цель' },
-      })
-    ).body;
-    const employee = (
-      await request('/users', {
-        method: 'POST',
-        token,
-        body: {
-          fullName: 'Переводимый сотрудник',
-          username: 'transfer-test',
-          role: 'EMPLOYEE',
-          departmentId: source.id,
-        },
-      })
-    ).body;
-    docker([
-      'exec',
-      container,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'auth_test',
-      '-c',
-      `UPDATE "User" SET blocked = true WHERE id = ${employee.id}; INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt", "deletedAt") SELECT 'Удалённый', 'old-transfer', 'hash', id, ${source.id}, now(), now() FROM "Role" WHERE code = 'EMPLOYEE'`,
-    ]);
+    const sql = (statement) =>
+      docker([
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ], { input: statement });
+    const createDepartment = async (name) =>
+      (
+        await request('/departments', {
+          method: 'POST',
+          token,
+          body: { name },
+        })
+      ).body;
+    const createEmployee = async (fullName, username, departmentId) =>
+      (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: { fullName, username, role: 'EMPLOYEE', departmentId },
+        })
+      ).body;
+    const source = await createDepartment('Переводы источник');
+    const target = await createDepartment('Переводы цель');
+    const employee = await createEmployee(
+      'Переводимый сотрудник',
+      'transfer-test',
+      source.id,
+    );
+    const blocked = await createEmployee(
+      'Заблокированный сотрудник',
+      'blocked-transfer',
+      source.id,
+    );
+    sql(
+      `UPDATE "User" SET blocked = true WHERE id = ${blocked.id}; INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt", "deletedAt") SELECT 'Удалённый', 'old-transfer', 'hash', id, ${source.id}, now(), now() FROM "Role" WHERE code = 'EMPLOYEE'`,
+    );
     const employees = await request(`/departments/${source.id}/employees`, {
       token,
     });
     assert.equal(employees.status, 200);
-    assert.equal(employees.body.length, 1);
-    assert.equal(employees.body[0].id, employee.id);
-    assert.equal(employees.body[0].roleTitle, 'Сотрудник');
-    assert.equal(employees.body[0].blocked, true);
-    assert.equal(
+    assert.deepEqual(
+      employees.body.map((item) => item.id).sort((a, b) => a - b),
+      [employee.id, blocked.id].sort((a, b) => a - b),
+    );
+
+    for (const body of [
+      undefined,
+      { transfers: [{ employeeId: employee.id, departmentId: target.id }] },
+    ]) {
+      assert.equal(
+        (
+          await request(`/departments/${source.id}`, {
+            method: 'DELETE',
+            token,
+            ...(body ? { body } : {}),
+          })
+        ).status,
+        409,
+      );
+    }
+    assert.deepEqual(
       (
-        await request(`/departments/${source.id}`, {
-          method: 'DELETE',
-          token,
-          body: { transfers: [] },
-        })
-      ).status,
-      409,
-    );
-    assert.equal(
-      (
-        await request(`/departments/${source.id}`, {
-          method: 'DELETE',
-          token,
-          body: {
-            transfers: [{ employeeId: employee.id, departmentId: source.id }],
-          },
-        })
-      ).status,
-      409,
-    );
-    assert.equal(
-      (await request(`/users?usernameExact=transfer-test`, { token })).body
-        .items[0].departmentId,
-      source.id,
-    );
-    docker([
-      'exec',
-      container,
-      'psql',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'postgres',
-      '-d',
-      'auth_test',
-      '-c',
-      `CREATE FUNCTION reject_transfer_history() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test rollback'; END; $$; CREATE TRIGGER reject_transfer BEFORE INSERT ON "DepartmentTransfer" FOR EACH ROW EXECUTE FUNCTION reject_transfer_history();`,
-    ]);
-    assert.equal(
-      (
-        await request(`/departments/${source.id}`, {
-          method: 'DELETE',
-          token,
-          body: {
-            transfers: [{ employeeId: employee.id, departmentId: target.id }],
-          },
-        })
-      ).status,
-      500,
-    );
-    assert.equal(
-      (await request(`/users?usernameExact=transfer-test`, { token })).body
-        .items[0].departmentId,
-      source.id,
+        await request(`/departments/${source.id}/employees`, { token })
+      ).body.map((item) => item.id),
+      [employee.id, blocked.id],
     );
     assert.ok(
       (await request('/departments', { token })).body.some(
         (item) => item.id === source.id,
       ),
     );
-    docker([
-      'exec',
-      container,
-      'psql',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'postgres',
-      '-d',
-      'auth_test',
-      '-c',
-      'DROP TRIGGER reject_transfer ON "DepartmentTransfer"; DROP FUNCTION reject_transfer_history();',
-    ]);
+    assert.equal(
+      docker([
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+        '-At',
+        '-c',
+        `SELECT count(*) FROM "DepartmentTransfer" WHERE "employeeId" IN (${employee.id}, ${blocked.id})`,
+      ]).trim(),
+      '0',
+    );
+
     assert.equal(
       (
-        await request(`/departments/${source.id}`, {
-          method: 'DELETE',
+        await request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
           token,
-          body: {
-            transfers: [{ employeeId: employee.id, departmentId: target.id }],
-          },
+          body: { employeeIds: [employee.id], departmentId: target.id },
         })
       ).status,
       204,
     );
-    const moved = await request(`/users?usernameExact=transfer-test`, {
-      token,
-    });
-    assert.equal(moved.body.items[0].departmentId, target.id);
-    const history = docker([
-      'exec',
-      container,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'auth_test',
-      '-At',
-      '-c',
-      `SELECT "employeeId", "fromDepartmentId", "toDepartmentId", "actorId", ("transferredAt" IS NOT NULL)::text FROM "DepartmentTransfer" WHERE "employeeId" = ${employee.id}`,
-    ]).trim();
-    assert.equal(history, `${employee.id}|${source.id}|${target.id}|1|true`);
-    const deletedDepartment = docker([
-      'exec',
-      container,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'auth_test',
-      '-At',
-      '-c',
-      `SELECT "departmentId" FROM "User" WHERE username = 'old-transfer'`,
-    ]).trim();
-    assert.equal(deletedDepartment, String(source.id));
+    assert.equal(
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      409,
+    );
+
+    sql(
+      `CREATE FUNCTION reject_department_soft_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."deletedAt" IS NOT NULL AND OLD."deletedAt" IS NULL THEN RAISE EXCEPTION 'reject department delete'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_department_soft_delete BEFORE UPDATE ON departments FOR EACH ROW WHEN (NEW.id = ${source.id}) EXECUTE FUNCTION reject_department_soft_delete();`,
+    );
+    try {
+      assert.equal(
+        (
+          await request(`/departments/${source.id}/transfers`, {
+            method: 'POST',
+            token,
+            body: { employeeIds: [blocked.id], departmentId: target.id },
+          })
+        ).status,
+        204,
+      );
+      assert.equal(
+        (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+          .status,
+        500,
+      );
+      assert.ok(
+        (await request('/departments', { token })).body.some(
+          (item) => item.id === source.id,
+        ),
+      );
+      for (const username of ['transfer-test', 'blocked-transfer']) {
+        assert.equal(
+          (await request(`/users?usernameExact=${username}`, { token })).body
+            .items[0].departmentId,
+          target.id,
+        );
+      }
+    } finally {
+      sql(
+        'DROP TRIGGER reject_department_soft_delete ON departments; DROP FUNCTION reject_department_soft_delete();',
+      );
+    }
+
+    assert.equal(
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    const history = await request('/departments/transfers/history', { token });
+    const entries = history.body.filter((item) =>
+      [employee.id, blocked.id].includes(item.employee.id),
+    );
+    assert.equal(entries.length, 2);
+    assert.ok(
+      entries.every(
+        (entry) =>
+          entry.fromDepartment.id === source.id &&
+          entry.toDepartment.id === target.id,
+      ),
+    );
+    assert.equal(
+      docker([
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+        '-At',
+        '-c',
+        `SELECT "departmentId" FROM "User" WHERE username = 'old-transfer'`,
+      ]).trim(),
+      String(source.id),
+    );
+    assert.equal(
+      (await request('/departments/2147483648', { method: 'DELETE', token }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await request('/departments/abc/employees', { token })).status,
+      400,
+    );
   });
   it('immediately transfers selected employees and records their history', async () => {
     const token = (await login()).body.accessToken;
@@ -717,13 +743,8 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       409,
     );
     assert.equal(
-      (
-        await request(`/departments/${source.id}`, {
-          method: 'DELETE',
-          token,
-          body: { transfers: [] },
-        })
-      ).status,
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
       204,
     );
     const historyResponse = await request('/departments/transfers/history', {
@@ -773,7 +794,6 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       request(`/departments/${source.id}`, {
         method: 'DELETE',
         token,
-        body: { transfers: [] },
       }),
       request('/users', {
         method: 'POST',

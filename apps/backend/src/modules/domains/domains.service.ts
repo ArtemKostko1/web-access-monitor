@@ -6,12 +6,21 @@ import {
 } from '@nestjs/common';
 import { isIP } from 'node:net';
 import { domainToASCII, domainToUnicode } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseService } from '../prisma/database.service.js';
 import { DomainDto, DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
 
+/** Normalizes a domain or HTTP/HTTPS URL to its ASCII name without www, or throws 400 for invalid input. */
 export function normalizeDomain(input: string): string {
   const value = input.trim();
-  if (!value || /\s/.test(value) || /\\/.test(value))
+  const hasHttpScheme = /^https?:\/\//i.test(value);
+  if (
+    !value ||
+    /\s/.test(value) ||
+    /\\/.test(value) ||
+    value.startsWith('//') ||
+    (!hasHttpScheme && /[/?#]/.test(value))
+  )
     throw new BadRequestException('Недопустимый адрес домена');
   if (/^https?:/i.test(value) && !/^https?:\/\/[^/?#]/i.test(value))
     throw new BadRequestException('Недопустимый адрес домена');
@@ -48,7 +57,47 @@ const select = {
   name: true,
   category: { select: { id: true, name: true, isSystem: true } },
 } as const;
-function display<T extends { name: string }>(domain: T): T {
+const maxClassifyAttempts = 8;
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === code
+  );
+}
+
+function causeOriginalCode(value: unknown): unknown {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'cause' in value &&
+    typeof value.cause === 'object' &&
+    value.cause !== null &&
+    'originalCode' in value.cause
+  )
+    return value.cause.originalCode;
+  return undefined;
+}
+
+function isSerializationConflict(error: unknown): boolean {
+  if (hasErrorCode(error, 'P2034') || causeOriginalCode(error) === '40001')
+    return true;
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !('meta' in error) ||
+    typeof error.meta !== 'object' ||
+    error.meta === null ||
+    !('driverAdapterError' in error.meta)
+  )
+    return false;
+  return causeOriginalCode(error.meta.driverAdapterError) === '40001';
+}
+
+/** Returns a shallow copy of a domain with its name converted to readable Unicode. */
+function toReadableDomain<T extends { name: string }>(domain: T): T {
   return { ...domain, name: domainToUnicode(domain.name) };
 }
 @Injectable()
@@ -87,19 +136,17 @@ export class DomainsService {
         where,
         select,
         orderBy:
-          sort === 'id'
-            ? { id: 'asc' }
-            : sort === 'category'
-              ? [{ category: { name: direction } }, { id: 'asc' }]
-              : [{ displayName: direction }, { id: 'asc' }],
+          sort === 'category'
+            ? [{ category: { name: direction } }, { id: 'asc' }]
+            : [{ displayName: direction }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.db.resourceDomain.count({ where }),
     ]);
-    return { items: items.map(display), total };
+    return { items: items.map(toReadableDomain), total };
   }
-  /** Resolves an address for activity processing, returning a category snapshot. */
+  /** Resolves an address for activity processing in a retried Serializable transaction, auto-registering unknown domains. */
   async classify(address: string): Promise<{ id: number; name: string }> {
     const system = await this.db.resourceCategory.findFirstOrThrow({
       where: { isSystem: true, deletedAt: null },
@@ -116,30 +163,48 @@ export class DomainsService {
     const candidates = labels
       .slice(0, -1)
       .map((_, index) => labels.slice(index).join('.'));
-    const find = async () => {
-      const domains = await this.db.resourceDomain.findMany({
-        where: { name: { in: candidates }, deletedAt: null },
-        select: { name: true, category: { select: { id: true, name: true } } },
-      });
-      for (const candidate of candidates) {
-        const match = domains.find((domain) => domain.name === candidate);
-        if (match) return match.category;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.db.$transaction(
+          async (tx) => {
+            const domains = await tx.resourceDomain.findMany({
+              where: { name: { in: candidates }, deletedAt: null },
+              select: {
+                name: true,
+                category: { select: { id: true, name: true } },
+              },
+            });
+            for (const candidate of candidates) {
+              const match = domains.find((domain) => domain.name === candidate);
+              if (match) return match.category;
+            }
+            await tx.resourceDomain.createMany({
+              data: [
+                {
+                  name,
+                  displayName: domainToUnicode(name),
+                  categoryId: system.id,
+                },
+              ],
+              skipDuplicates: true,
+            });
+            const created = await tx.resourceDomain.findFirst({
+              where: { name, deletedAt: null },
+              select: { category: { select: { id: true, name: true } } },
+            });
+            return created?.category ?? system;
+          },
+          { isolationLevel: 'Serializable' },
+        );
+      } catch (error) {
+        if (
+          !isSerializationConflict(error) ||
+          attempt >= maxClassifyAttempts
+        )
+          throw error;
+        await delay(10 * attempt + Math.floor(Math.random() * 20));
       }
-      return undefined;
-    };
-    const existing = await find();
-    if (existing) return existing;
-    // Serialize creation with category removal and ignore concurrent domain creation.
-    await this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM resource_categories WHERE id = ${system.id} FOR UPDATE`;
-      await tx.resourceDomain.createMany({
-        data: [
-          { name, displayName: domainToUnicode(name), categoryId: system.id },
-        ],
-        skipDuplicates: true,
-      });
-    });
-    return (await find()) ?? system;
+    }
   }
   /** Creates or updates an active domain; rejects invalid names, categories and duplicates. */
   save(dto: SaveDomainDto, id?: number): Promise<DomainDto> {
@@ -177,14 +242,14 @@ export class DomainsService {
             },
           });
           if (!changed.count) throw new NotFoundException('Домен не найден');
-          return display(
+          return toReadableDomain(
             await tx.resourceDomain.findUniqueOrThrow({
               where: { id },
               select,
             }),
           );
         }
-        return display(
+        return toReadableDomain(
           await tx.resourceDomain.create({
             data: {
               name,

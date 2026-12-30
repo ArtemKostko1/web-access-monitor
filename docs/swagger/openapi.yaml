@@ -440,7 +440,9 @@ paths:
       summary: Изменить название подразделения
       tags: *a10
     delete:
-      description: Требуется роль ADMIN.
+      description: Требуется роль ADMIN. Удаление пустого подразделения выполняется
+        отдельной транзакцией без перевода сотрудников. Если в подразделении
+        остались сотрудники, возвращается конфликт.
       operationId: DepartmentsController_delete
       parameters:
         - name: id
@@ -450,12 +452,6 @@ paths:
             type: integer
             minimum: 1
             maximum: 2147483647
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeleteDepartmentDto"
       responses:
         "204":
           description: ""
@@ -466,9 +462,9 @@ paths:
         "404":
           description: ""
         "409":
-          description: Состав подразделения изменился или целевое подразделение недоступно
+          description: В подразделении остались сотрудники или состав изменился
       security: *a9
-      summary: Удалить подразделение с переводом сотрудников
+      summary: Удалить пустое подразделение
       tags: *a10
   /api/departments/{id}/employees:
     get:
@@ -693,7 +689,6 @@ paths:
             enum:
               - name
               - category
-              - id
         - name: direction
           required: false
           in: query
@@ -718,7 +713,6 @@ paths:
             type: number
             enum:
               - 10
-              - 15
               - 25
               - 50
       responses:
@@ -774,7 +768,9 @@ paths:
           required: true
           in: path
           schema:
-            type: number
+            type: integer
+            minimum: 1
+            maximum: 2147483647
       requestBody:
         required: true
         content:
@@ -807,7 +803,9 @@ paths:
           required: true
           in: path
           schema:
-            type: number
+            type: integer
+            minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: ""
@@ -1096,27 +1094,6 @@ components:
       required:
         - employeeIds
         - departmentId
-    DepartmentTransferDto:
-      type: object
-      properties:
-        employeeId:
-          type: integer
-          minimum: 1
-          maximum: 2147483647
-        departmentId:
-          type: integer
-          minimum: 1
-          maximum: 2147483647
-      required:
-        - employeeId
-        - departmentId
-    DeleteDepartmentDto:
-      type: object
-      properties:
-        transfers:
-          type: array
-          items:
-            $ref: "#/components/schemas/DepartmentTransferDto"
     CategoryDto:
       type: object
       properties:

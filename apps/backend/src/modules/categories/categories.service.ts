@@ -51,6 +51,7 @@ export class CategoriesService {
       this.handleError(error);
     }
   }
+  /** Soft-deletes an ordinary category and reassigns its active domains to a replacement or the system category. */
   async remove(id: number, replacementId?: number) {
     await this.db.$transaction(async (tx) => {
       const system = await tx.resourceCategory.findFirst({
