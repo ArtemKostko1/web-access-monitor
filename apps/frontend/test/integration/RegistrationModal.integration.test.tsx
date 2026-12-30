@@ -152,6 +152,13 @@ it('сохраняет данные при конфликте, затем соз
                 : 0,
               page: 1,
               pageSize: 20,
+              pages: created
+                ? Math.ceil(
+                    (url.searchParams.get('usernameExact') === 'ivan'
+                      ? 1
+                      : 21) / 20,
+                  )
+                : 1,
             };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
@@ -268,7 +275,7 @@ it('предупреждает о несохранённых изменения�
           ? [{ id: 7, name: 'Разработка' }]
           : path.endsWith('/roles')
             ? [{ code: 'EMPLOYEE', title: 'Сотрудник' }]
-            : { items: [], total: 0, page: 1, pageSize: 20 },
+            : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 },
       );
     }),
   );
@@ -399,7 +406,7 @@ it.each(['departments', 'roles'])(
           ? [{ id: 7, name: 'Разработка' }]
           : path.endsWith('/roles')
             ? [{ code: 'EMPLOYEE', title: 'Сотрудник' }]
-            : { items: [], total: 0, page: 1, pageSize: 20 };
+            : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 };
         return new Response(JSON.stringify(body), {
           headers: { 'Content-Type': 'application/json' },
         });

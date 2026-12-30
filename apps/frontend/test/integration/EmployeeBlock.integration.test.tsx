@@ -115,6 +115,7 @@ function mockBaseFetch(
         total: items.length,
         page: Number(url.searchParams.get('page') ?? 1),
         pageSize: 15,
+        pages: Math.max(1, Math.ceil(items.length / 15)),
       });
     }
     return Response.json({});
@@ -222,9 +223,7 @@ it('подтверждает блокировку, отменяет без за�
   expect(dialog).toHaveTextContent('petrov');
   expect(dialog).toHaveTextContent(/сесси/i);
 
-  await user.click(
-    within(dialog).getByRole('button', { name: 'Отмена' }),
-  );
+  await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: /Блокировка сотрудника/ }),
@@ -295,9 +294,7 @@ it('подтверждает разблокировку с отправкой bl
       });
     },
     onUsersGet: () => [
-      unblocked
-        ? { ...blockedEmployee, blocked: false }
-        : blockedEmployee,
+      unblocked ? { ...blockedEmployee, blocked: false } : blockedEmployee,
     ],
   });
   const user = userEvent.setup();
@@ -428,9 +425,7 @@ it('показывает 409 и сетевую ошибку внутри мод�
     within(dialog).getByRole('button', { name: 'Заблокировать' }),
   );
   await waitFor(() =>
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      /Не удалось/,
-    ),
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Не удалось/),
   );
   expect(attempts).toBe(2);
 
@@ -477,7 +472,5 @@ it('при 404 закрывает модалку, обновляет списо�
     ).not.toBeInTheDocument(),
   );
   await waitFor(() => expect(usersCalls).toBeGreaterThanOrEqual(2));
-  expect(
-    await screen.findByText('Данные отсутствуют'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Данные отсутствуют')).toBeInTheDocument();
 });

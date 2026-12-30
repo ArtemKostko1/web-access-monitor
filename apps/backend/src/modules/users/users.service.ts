@@ -94,6 +94,29 @@ export class UsersService {
     }
   }
 
+  /** Locks an active (not soft-deleted) target user row FOR UPDATE and returns its role/blocked state, or throws 404 when absent. */
+  private async lockTargetUser(
+    tx: Prisma.TransactionClient,
+    id: number,
+  ): Promise<{
+    id: number;
+    departmentId: number;
+    roleCode: RoleCode;
+    blocked: boolean;
+  }> {
+    const targets = await tx.$queryRaw<
+      {
+        id: number;
+        departmentId: number;
+        roleCode: RoleCode;
+        blocked: boolean;
+      }[]
+    >`SELECT u.id, u."departmentId", r.code AS "roleCode", u.blocked FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.id = ${id} AND u."deletedAt" IS NULL FOR UPDATE OF u`;
+    const target = targets[0];
+    if (!target) throw new NotFoundException('Сотрудник не найден');
+    return target;
+  }
+
   /** Updates employee full name, department and role, recording a transfer when the department changes. */
   async updateUser(
     id: number,
@@ -103,27 +126,13 @@ export class UsersService {
     return this.db.$transaction(async (tx) => {
       const activeAdmins =
         dto.role === RoleCode.ADMIN ? null : await this.lockActiveAdmins(tx);
-      const targets = await tx.$queryRaw<
-        {
-          id: number;
-          departmentId: number;
-          roleCode: RoleCode;
-          blocked: boolean;
-        }[]
-      >`SELECT u.id, u."departmentId", r.code AS "roleCode", u.blocked FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.id = ${id} AND u."deletedAt" IS NULL FOR UPDATE OF u`;
-      const target = targets[0];
-      if (!target) throw new NotFoundException('Сотрудник не найден');
+      const target = await this.lockTargetUser(tx, id);
       const departments = await tx.$queryRaw<
         { id: number }[]
       >`SELECT id FROM departments WHERE id = ${dto.departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
       if (!departments.length)
         throw new BadRequestException('Подразделение не найдено');
-      if (activeAdmins)
-        this.assertNotLastActiveAdmin(activeAdmins, {
-          id: target.id,
-          roleCode: target.roleCode,
-          blocked: target.blocked,
-        });
+      if (activeAdmins) this.assertNotLastActiveAdmin(activeAdmins, target);
       const updated = await tx.user.update({
         where: { id },
         data: {
@@ -153,28 +162,14 @@ export class UsersService {
     actorId: number,
   ): Promise<UserDto> {
     return this.db.$transaction(async (tx) => {
-      const activeAdmins = blocked
-        ? await this.lockActiveAdmins(tx)
-        : null;
-      const targets = await tx.$queryRaw<
-        {
-          id: number;
-          roleCode: RoleCode;
-          blocked: boolean;
-        }[]
-      >`SELECT u.id, r.code AS "roleCode", u.blocked FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.id = ${id} AND u."deletedAt" IS NULL FOR UPDATE OF u`;
-      const target = targets[0];
-      if (!target) throw new NotFoundException('Сотрудник не найден');
+      const activeAdmins = blocked ? await this.lockActiveAdmins(tx) : null;
+      const target = await this.lockTargetUser(tx, id);
       if (blocked && id === actorId)
         throw new ConflictException(
           'Нельзя заблокировать собственную учётную запись',
         );
       if (blocked && activeAdmins)
-        this.assertNotLastActiveAdmin(activeAdmins, {
-          id: target.id,
-          roleCode: target.roleCode,
-          blocked: target.blocked,
-        });
+        this.assertNotLastActiveAdmin(activeAdmins, target);
       const updated = await tx.user.update({
         where: { id },
         data: { blocked },
@@ -195,9 +190,9 @@ export class UsersService {
   }
 
   /**
-   * Lists active employees with server-side filtering and pagination, pinning the actor's own row first
-   * on every page when it matches the filters. `total` counts all matching employees once, while pinned
-   * pages hold up to `pageSize - 1` other employees so each page stays within `pageSize`.
+   * Lists active employees with server-side filtering and pagination. When `pageSize >= 2` and the actor's
+   * own row matches the filters, it is pinned first on every existing page and `total` counts it once while
+   * other rows fill up to `pageSize - 1` slots. Otherwise normal pagination over all matches applies.
    */
   async listUsers(
     query: ListUsersQuery,
@@ -255,10 +250,11 @@ export class UsersService {
         where: { AND: [where, { id: actorId }] },
         select,
       });
-      const othersWhere: Prisma.UserWhereInput = self
+      const pinSelf = self !== null && pageSize > 1;
+      const othersWhere: Prisma.UserWhereInput = pinSelf
         ? { AND: [where, { id: { not: actorId } }] }
         : where;
-      const othersPageSize = self ? Math.max(1, pageSize - 1) : pageSize;
+      const othersPageSize = pinSelf ? pageSize - 1 : pageSize;
       const others = await tx.user.findMany({
         where: othersWhere,
         select,
@@ -267,10 +263,12 @@ export class UsersService {
         take: othersPageSize,
       });
       const othersTotal = await tx.user.count({ where: othersWhere });
+      const pages = Math.max(1, Math.ceil(othersTotal / othersPageSize));
       return {
-        users: self ? [self, ...others] : others,
-        total: othersTotal + (self ? 1 : 0),
-        pages: Math.max(1, Math.ceil(othersTotal / othersPageSize)),
+        users:
+          pinSelf && self ? (page <= pages ? [self, ...others] : []) : others,
+        total: othersTotal + (pinSelf ? 1 : 0),
+        pages,
       };
     });
     return {

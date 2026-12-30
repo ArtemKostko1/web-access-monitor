@@ -50,6 +50,7 @@ it('показывает сотрудников из API', async () => {
                     total: 1,
                     page: 1,
                     pageSize: 20,
+                    pages: 1,
                   },
           ),
           { headers: { 'Content-Type': 'application/json' } },
@@ -110,6 +111,7 @@ it('передаёт пагинацию, сортировку и фильтры 
           total: 40,
           page: Number(url.searchParams.get('page')),
           pageSize: 20,
+          pages: 2,
         }),
         { headers: { 'Content-Type': 'application/json' } },
       );
@@ -175,7 +177,7 @@ it('выбирает подразделение из списка и фильт�
               { id: 7, name: 'Разработка' },
               { id: 9, name: 'Поддержка' },
             ]
-          : { items: [], total: 0, page: 1, pageSize: 20 };
+          : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -233,7 +235,7 @@ it('сохраняет страницу и фильтры при обновле�
       const body =
         path.endsWith('/departments') || path.endsWith('/roles')
           ? []
-          : { items: [], total: 0, page: 1, pageSize: 20 };
+          : { items: [], total: 0, page: 1, pageSize: 20, pages: 1 };
       return new Response(JSON.stringify(body), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -297,7 +299,7 @@ it('пустая таблица сотрудников не сообщает о�
         new Response(
           JSON.stringify(
             new URL(request.url).pathname.endsWith('/users')
-              ? { items: [], total: 0, page: 1, pageSize: 20 }
+              ? { items: [], total: 0, page: 1, pageSize: 20, pages: 1 }
               : [],
           ),
           { headers: { 'Content-Type': 'application/json' } },
@@ -344,6 +346,10 @@ it('выбирает число сотрудников в футере и отп
         total: 100,
         page: Number(url.searchParams.get('page')),
         pageSize: Number(url.searchParams.get('pageSize')),
+        pages: Math.max(
+          1,
+          Math.ceil(100 / Number(url.searchParams.get('pageSize'))),
+        ),
       });
     }),
   );
@@ -383,7 +389,13 @@ it('пустая таблица не выводит ошибки справоч�
     'fetch',
     vi.fn(async (request: Request) =>
       new URL(request.url).pathname.endsWith('/users')
-        ? Response.json({ items: [], total: 0, page: 1, pageSize: 15 })
+        ? Response.json({
+            items: [],
+            total: 0,
+            page: 1,
+            pageSize: 15,
+            pages: 1,
+          })
         : new Response(null, { status: 503 }),
     ),
   );

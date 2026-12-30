@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { baseApi } from '../../api/base-api';
+import { useSetEmployeeBlockedMutation } from '../../api/employees-api';
 import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { useAppDispatch } from '../../store/hooks';
 import type { Employee } from '../../types/employee';
@@ -9,20 +10,21 @@ import type { Employee } from '../../types/employee';
 const genericErrorMessage =
   'Не удалось изменить состояние учётной записи. Попробуйте повторить ещё раз';
 
-/** Confirms employee blocking or unblocking, keeping the dialog open with server errors and handling 404 by refreshing the list. */
+/** Confirms employee blocking or unblocking, keeping the dialog open with server errors and handling 404 by refreshing the list. Reports request activity via `onPendingChange`. */
 export function BlockEmployeeModal({
   employee,
-  loading,
-  onConfirm,
+  accessToken,
+  onPendingChange,
   onClose,
 }: {
   employee: Employee;
-  loading: boolean;
-  onConfirm: () => Promise<unknown>;
+  accessToken: string;
+  onPendingChange: (pending: boolean) => void;
   onClose: () => void;
 }) {
   const [serverError, setServerError] = useState('');
   const dispatch = useAppDispatch();
+  const [setBlocked, { isLoading: loading }] = useSetEmployeeBlockedMutation();
   const confirmLabel = employee.blocked ? 'Разблокировать' : 'Заблокировать';
   const title = employee.blocked
     ? 'Разблокировка сотрудника'
@@ -35,8 +37,13 @@ export function BlockEmployeeModal({
   const confirm = async () => {
     if (loading) return;
     setServerError('');
+    onPendingChange(true);
     try {
-      await onConfirm();
+      await setBlocked({
+        id: employee.id,
+        blocked: !employee.blocked,
+        accessToken,
+      }).unwrap();
       notifications.show({
         message: employee.blocked
           ? 'Учётная запись разблокирована'
@@ -60,6 +67,8 @@ export function BlockEmployeeModal({
         return;
       }
       setServerError(genericErrorMessage);
+    } finally {
+      onPendingChange(false);
     }
   };
 
@@ -90,11 +99,7 @@ export function BlockEmployeeModal({
           </Text>
         )}
         <Group justify="flex-end">
-          <Button
-            variant="default"
-            onClick={requestClose}
-            disabled={loading}
-          >
+          <Button variant="default" onClick={requestClose} disabled={loading}>
             Отмена
           </Button>
           <Button

@@ -3,10 +3,7 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { Button, Group, Select, Text, TextInput } from '@mantine/core';
-import {
-  useEmployeesQuery,
-  useSetEmployeeBlockedMutation,
-} from '../../api/employees-api';
+import { useEmployeesQuery } from '../../api/employees-api';
 import { useCurrentAccountQuery } from '../../api/auth-api';
 import type { Employee, EmployeeQuery, SortBy } from '../../types/employee';
 import type { Role } from '../../types/role';
@@ -37,8 +34,7 @@ export function EmployeesPage({
   const account = useCurrentAccountQuery(
     role === 'ADMIN' ? accessToken : skipToken,
   );
-  const [setBlocked, { isLoading: blockLoading }] =
-    useSetEmployeeBlockedMutation();
+  const [blockPending, setBlockPending] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: DEFAULT_DIRECTORY_PAGE_SIZE,
@@ -90,9 +86,7 @@ export function EmployeesPage({
       new Date(x.createdAt).toLocaleDateString('ru-RU'),
     ),
   ];
-  const pages =
-    data?.pages ??
-    Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
+  const pages = data?.pages ?? 1;
   return (
     <div className={styles.page}>
       {registering && role === 'ADMIN' && (
@@ -124,21 +118,13 @@ export function EmployeesPage({
       {blocking && role === 'ADMIN' && (
         <BlockEmployeeModal
           employee={blocking}
-          loading={blockLoading}
-          onConfirm={() =>
-            setBlocked({
-              id: blocking.id,
-              blocked: !blocking.blocked,
-              accessToken,
-            }).unwrap()
-          }
+          accessToken={accessToken}
+          onPendingChange={setBlockPending}
           onClose={() => setBlocking(null)}
         />
       )}
       <DataTable
-        rowClassName={(item) =>
-          item.blocked ? styles.blockedRow : undefined
-        }
+        rowClassName={(item) => (item.blocked ? styles.blockedRow : undefined)}
         title="Сотрудники"
         visibleRows={query.pageSize}
         scrollResetKey={`${query.page}:${query.pageSize}`}
@@ -159,7 +145,7 @@ export function EmployeesPage({
                       isOwnRow ? undefined : () => setBlocking(item)
                     }
                     blocked={item.blocked}
-                    blockDisabled={blockLoading && blocking?.id === item.id}
+                    blockDisabled={blockPending && blocking?.id === item.id}
                   />
                 );
               }

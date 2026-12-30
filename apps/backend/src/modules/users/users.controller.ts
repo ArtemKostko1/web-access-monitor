@@ -43,11 +43,12 @@ import { UsersService } from './users.service.js';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  /** Lists active employees for ADMIN or ANALYST, pinning the actor's own row first on every existing page when it matches the filters and pageSize >= 2. */
   @Get()
   @ApiOperation({
     summary: 'Получить список учётных записей',
     description:
-      'Требуется роль ADMIN или ANALYST. Строка текущего сотрудника выводится первой на каждой странице, если подходит под фильтры.',
+      'Требуется роль ADMIN или ANALYST. При pageSize от 2 строка текущего сотрудника выводится первой на каждой существующей странице, если подходит под фильтры; при pageSize=1 применяется обычная сортировка и пагинация.',
   })
   @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOkResponse({ type: UsersPageDto })
@@ -71,6 +72,7 @@ export class UsersController {
     return this.users.createUser(dto);
   }
 
+  /** Updates an employee's full name, department and role for ADMIN; actorId comes from the authenticated admin. Rejects demoting the last active admin with 409. */
   @Patch(':id')
   @ApiParam({
     name: 'id',
@@ -87,9 +89,9 @@ export class UsersController {
   })
   @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
   @ApiConflictResponse({
-    description: 'Нельзя понизить роль последнего активного администратора',
+    description:
+      'Нельзя удалить, заблокировать или понизить роль последнего активного администратора',
   })
-  /** Updates an employee's full name, department and role; actorId comes from the authenticated admin. */
   update(
     @Param('id', ParseIntPipe, UserIdPipe) id: number,
     @Body() dto: UpdateUserDto,
@@ -98,6 +100,7 @@ export class UsersController {
     return this.users.updateUser(id, dto, request.user.id);
   }
 
+  /** Changes employee block state for ADMIN, revoking refresh sessions when blocking. Rejects self-block, last active admin block (409) and soft-deleted or missing targets (404). */
   @Patch(':id/blocked')
   @ApiParam({
     name: 'id',
@@ -113,7 +116,7 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
   @ApiConflictResponse({
     description:
-      'Самоблокировка или блокировка последнего активного администратора запрещены',
+      'Нельзя заблокировать собственную учётную запись или нельзя удалить, заблокировать или понизить роль последнего активного администратора',
   })
   setBlocked(
     @Param('id', ParseIntPipe, UserIdPipe) id: number,

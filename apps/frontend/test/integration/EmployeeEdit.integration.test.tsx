@@ -95,6 +95,7 @@ it('показывает последний столбец Действия то
       total: 1,
       page: 1,
       pageSize: 15,
+      pages: 1,
     });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -162,6 +163,7 @@ it('предзаполняет форму и сохраняет правки с 
         total: 40,
         page: Number(url.searchParams.get('page') ?? 1),
         pageSize: 15,
+        pages: 3,
       });
     }),
   );
@@ -239,6 +241,7 @@ it('отклоняет некорректное ФИО на клиенте бе�
         total: 1,
         page: 1,
         pageSize: 15,
+        pages: 1,
       });
     }),
   );
@@ -316,6 +319,7 @@ it.each<CloseMethod>(['button', 'cancel', 'escape', 'outside'])(
           total: 1,
           page: 1,
           pageSize: 15,
+          pages: 1,
         });
       }),
     );
@@ -370,6 +374,7 @@ it.each<CloseMethod>(['button', 'cancel', 'escape', 'outside'])(
           total: 1,
           page: 1,
           pageSize: 15,
+          pages: 1,
         });
       }),
     );
@@ -415,6 +420,7 @@ it('не позволяет закрыть модальное окно во вр
         total: 1,
         page: 1,
         pageSize: 15,
+        pages: 1,
       });
     }),
   );
@@ -483,6 +489,7 @@ it('показывает ошибки 400, 409 и сети внутри мода
         total: 1,
         page: 1,
         pageSize: 15,
+        pages: 1,
       });
     }),
   );
@@ -526,8 +533,7 @@ it('при 404 закрывает модалку редактирования, �
     'fetch',
     vi.fn(async (request: Request) => {
       const path = new URL(request.url).pathname;
-      if (path.endsWith('/auth/me'))
-        return Response.json({ role: 'ADMIN' });
+      if (path.endsWith('/auth/me')) return Response.json({ role: 'ADMIN' });
       if (path.endsWith('/departments')) return Response.json(departments);
       if (path.endsWith('/roles')) return Response.json(roles);
       if (request.method === 'PATCH')
@@ -541,6 +547,7 @@ it('при 404 закрывает модалку редактирования, �
         total: userGetCount === 1 ? 1 : 0,
         page: 1,
         pageSize: 15,
+        pages: 1,
       });
     }),
   );
@@ -578,6 +585,7 @@ it.each(['departments', 'roles'])(
           total: 1,
           page: 1,
           pageSize: 15,
+          pages: 1,
         });
       }),
     );

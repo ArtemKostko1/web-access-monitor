@@ -39,7 +39,8 @@ export class CreateUserDto {
   @ApiProperty({
     example: 'Иван Иванов',
     pattern: '^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])',
-    maxLength: 150,
+    description:
+      'Обязательное ФИО в одну строку; не более 150 символов после обрезки пробелов по краям (сервер сохраняет значение без пробелов по краям)',
   })
   @IsString()
   @Validate(MaxTrimmedFullNameLengthConstraint)

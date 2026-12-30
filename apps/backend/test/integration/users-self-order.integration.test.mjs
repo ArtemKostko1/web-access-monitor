@@ -211,5 +211,29 @@ describe(
         [adminId],
       );
     });
+
+    it('keeps every page within pageSize=1 without losing rows and returns empty items past last page', async () => {
+      const seen = [];
+      for (let page = 1; page <= 7; page++) {
+        const result = await request(
+          `/users?pageSize=1&sortBy=fullName&order=asc&page=${page}`,
+          { token: adminToken },
+        );
+        assert.equal(result.status, 200);
+        assert.equal(result.body.total, 7);
+        assert.equal(result.body.pages, 7);
+        assert.equal(result.body.items.length, 1, `page ${page}`);
+        seen.push(result.body.items[0].id);
+      }
+      assert.equal(new Set(seen).size, 7);
+      assert.ok(seen.includes(adminId));
+
+      const beyond = await request(
+        '/users?pageSize=3&sortBy=fullName&order=asc&page=4',
+        { token: adminToken },
+      );
+      assert.equal(beyond.body.pages, 3);
+      assert.deepEqual(beyond.body.items, []);
+    });
   },
 );
