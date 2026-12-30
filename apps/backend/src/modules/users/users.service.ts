@@ -6,10 +6,11 @@ import {
 } from '@nestjs/common';
 import { hash } from 'bcryptjs';
 import { DatabaseService } from '../prisma/database.service.js';
-import type { CreateUserDto, UserDto } from './dto/user.dto.js';
+import type { CreateUserDto, UpdateUserDto, UserDto } from './dto/user.dto.js';
 
 import type { ListUsersQuery, UsersPageDto } from './dto/list-users.dto.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { RoleCode } from '../../generated/prisma/enums.js';
 
 import { publicUser, toUserDto } from './user-public.js';
 
@@ -59,6 +60,92 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Locks active administrator rows in identifier order and returns their ids.
+   * Callers must acquire these locks before locking individual target users so concurrent
+   * demotions or blocks serialize on the same row set without deadlocks.
+   */
+  async lockActiveAdmins(
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: number }[]> {
+    return tx.$queryRaw<
+      { id: number }[]
+    >`SELECT u.id FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE r.code = 'ADMIN' AND u.blocked = false AND u."deletedAt" IS NULL ORDER BY u.id FOR UPDATE OF u`;
+  }
+
+  /**
+   * Rejects an operation that removes administrator access (`revokesAdminAccess`) when `target`
+   * is currently an active admin and `activeAdmins` (already locked in the transaction) contains no other admin.
+   */
+  assertNotLastActiveAdmin(
+    activeAdmins: { id: number }[],
+    target: { id: number; roleCode: RoleCode; blocked: boolean },
+    revokesAdminAccess: boolean,
+  ): void {
+    if (
+      revokesAdminAccess &&
+      target.roleCode === RoleCode.ADMIN &&
+      !target.blocked &&
+      !activeAdmins.some((admin) => admin.id !== target.id)
+    ) {
+      throw new ConflictException(
+        'Нельзя удалить, заблокировать или понизить роль последнего активного администратора',
+      );
+    }
+  }
+
+  /** Updates employee full name, department and role, recording a transfer when the department changes. */
+  async updateUser(
+    id: number,
+    dto: UpdateUserDto,
+    actorId: number,
+  ): Promise<UserDto> {
+    return this.db.$transaction(async (tx) => {
+      const activeAdmins =
+        dto.role === RoleCode.ADMIN ? null : await this.lockActiveAdmins(tx);
+      const targets = await tx.$queryRaw<
+        {
+          id: number;
+          departmentId: number;
+          roleCode: RoleCode;
+          blocked: boolean;
+        }[]
+      >`SELECT u.id, u."departmentId", r.code AS "roleCode", u.blocked FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.id = ${id} AND u."deletedAt" IS NULL FOR UPDATE OF u`;
+      const target = targets[0];
+      if (!target) throw new NotFoundException('Сотрудник не найден');
+      const departments = await tx.$queryRaw<
+        { id: number }[]
+      >`SELECT id FROM departments WHERE id = ${dto.departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
+      if (!departments.length)
+        throw new BadRequestException('Подразделение не найдено');
+      if (activeAdmins)
+        this.assertNotLastActiveAdmin(
+          activeAdmins,
+          { id: target.id, roleCode: target.roleCode, blocked: target.blocked },
+          dto.role !== RoleCode.ADMIN,
+        );
+      const updated = await tx.user.update({
+        where: { id },
+        data: {
+          fullName: dto.fullName.trim(),
+          department: { connect: { id: dto.departmentId } },
+          role: { connect: { code: dto.role } },
+        },
+        select: publicUser,
+      });
+      if (target.departmentId !== dto.departmentId)
+        await tx.departmentTransfer.create({
+          data: {
+            employeeId: id,
+            fromDepartmentId: target.departmentId,
+            toDepartmentId: dto.departmentId,
+            actorId,
+          },
+        });
+      return toUserDto(updated);
+    });
   }
 
   /** Changes access status and revokes refresh sessions when blocking. */

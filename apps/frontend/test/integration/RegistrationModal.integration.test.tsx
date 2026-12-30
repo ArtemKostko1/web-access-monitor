@@ -256,6 +256,104 @@ it('сохраняет данные при конфликте, затем соз
   ]);
 });
 
+it('предупреждает о несохранённых изменениях в форме создания и не предупреждает для чистой формы или одних пробелов в ФИО', async () => {
+  let posts = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method === 'POST') posts++;
+      return Response.json(
+        path.endsWith('/departments')
+          ? [{ id: 7, name: 'Разработка' }]
+          : path.endsWith('/roles')
+            ? [{ code: 'EMPLOYEE', title: 'Сотрудник' }]
+            : { items: [], total: 0, page: 1, pageSize: 20 },
+      );
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (g) => g().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const user = userEvent.setup();
+  const overlays = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>('[class*="Modal-overlay"]'),
+    ).filter((el) => el.style.pointerEvents !== 'none');
+  const closeVia = async (method: string, dialog: HTMLElement) => {
+    if (method === 'button')
+      await user.click(within(dialog).getByRole('button', { name: 'Закрыть' }));
+    else if (method === 'cancel')
+      await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    else if (method === 'escape') await user.keyboard('{Escape}');
+    else await user.click(overlays().at(-1)!);
+  };
+
+  for (const method of ['button', 'cancel', 'escape', 'outside']) {
+    await user.click(
+      screen.getByRole('button', { name: 'Добавить сотрудника' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Новый сотрудник',
+    });
+    await user.type(within(dialog).getByLabelText('ФИО'), 'Иван');
+    await closeVia(method, dialog);
+    expect(
+      await screen.findByText('Выйти без сохранения изменений?'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Остаться' }));
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByText('Выйти без сохранения изменений?'),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      within(
+        screen.getByRole('dialog', { name: 'Новый сотрудник' }),
+      ).getByLabelText('ФИО'),
+    ).toHaveValue('Иван');
+
+    await closeVia(
+      method,
+      screen.getByRole('dialog', { name: 'Новый сотрудник' }),
+    );
+    await screen.findByText('Выйти без сохранения изменений?');
+    await user.click(screen.getByRole('button', { name: 'Выйти' }));
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Новый сотрудник' }),
+      ).not.toBeInTheDocument(),
+    );
+  }
+
+  for (const fillSpaces of [false, true]) {
+    await user.click(
+      screen.getByRole('button', { name: 'Добавить сотрудника' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Новый сотрудник',
+    });
+    if (fillSpaces)
+      await user.type(within(dialog).getByLabelText('ФИО'), '   ');
+    await closeVia('cancel', dialog);
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Новый сотрудник' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('Выйти без сохранения изменений?')).toBeNull();
+  }
+  expect(posts).toBe(0);
+});
+
 it('аналитик не видит действие создания', () => {
   vi.stubGlobal(
     'fetch',

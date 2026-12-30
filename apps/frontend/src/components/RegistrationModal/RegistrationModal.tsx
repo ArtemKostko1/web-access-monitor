@@ -12,6 +12,8 @@ import { useCreateEmployeeMutation } from '../../api/employees-api';
 import type { Role } from '../../types/role';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { useRolesQuery } from '../../api/roles-api';
+import { useConfirmDiscard } from '../../hooks/useConfirmDiscard';
+import { DiscardChangesModal } from '../ui/DiscardChangesModal/DiscardChangesModal';
 
 /** Opens the registration form; onSuccess receives the username after the account is created. */
 export function RegistrationModal({
@@ -32,6 +34,16 @@ export function RegistrationModal({
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
   const [create, { isLoading }] = useCreateEmployeeMutation();
+  const isDirty =
+    fullName.trim() !== '' ||
+    username !== '' ||
+    departmentId !== null ||
+    role !== null;
+  const { confirmDiscard, requestClose, stay, discard } = useConfirmDiscard(
+    isDirty,
+    isLoading,
+    onClose,
+  );
   const submit = async () => {
     const next: Record<string, string> = {};
     if (!fullName.trim()) next.fullName = 'Обязательное поле';
@@ -100,87 +112,104 @@ export function RegistrationModal({
     }
   };
   return (
-    <Modal
-      centered
-      opened
-      onClose={onClose}
-      title="Новый сотрудник"
-      closeOnClickOutside={!isLoading}
-      closeOnEscape={!isLoading}
-      withCloseButton={!isLoading}
-    >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <Modal.Stack>
+      <Modal
+        stackId="registration-form"
+        centered
+        opened
+        onClose={requestClose}
+        title="Новый сотрудник"
+        closeOnClickOutside={!isLoading}
+        closeOnEscape={!isLoading}
+        withCloseButton={!isLoading}
+        closeButtonProps={{ 'aria-label': 'Закрыть' }}
       >
-        <Stack>
-          <TextInput
-            label="ФИО"
-            value={fullName}
-            onChange={(e) => setFullName(e.currentTarget.value)}
-            error={errors.fullName}
-          />
-          <TextInput
-            label="Логин"
-            value={username}
-            onChange={(e) => setUsername(e.currentTarget.value)}
-            error={errors.username}
-          />
-          <Select
-            label="Подразделение"
-            searchable
-            data={(departments.data ?? []).map((x) => ({
-              value: String(x.id),
-              label: x.name,
-            }))}
-            value={departmentId}
-            onChange={setDepartmentId}
-            disabled={departments.isLoading || departments.isError}
-            error={
-              departments.isError
-                ? 'Не удалось загрузить подразделения'
-                : errors.departmentId
-            }
-          />
-          {departments.isError && (
-            <Button variant="subtle" onClick={() => void departments.refetch()}>
-              Повторить загрузку подразделений
-            </Button>
-          )}
-          <Select
-            label="Роль"
-            data={(roles.data ?? []).map((x) => ({
-              value: x.code,
-              label: x.title,
-            }))}
-            value={role}
-            onChange={(value) => setRole(value as Role | null)}
-            disabled={roles.isLoading || roles.isError}
-            error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
-          />
-          {roles.isError && (
-            <Button variant="subtle" onClick={() => void roles.refetch()}>
-              Повторить загрузку ролей
-            </Button>
-          )}
-          {serverError && (
-            <Text role="alert" c="red">
-              {serverError}
-            </Text>
-          )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose} disabled={isLoading}>
-              Отмена
-            </Button>
-            <Button type="submit" loading={isLoading}>
-              Создать
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <Stack>
+            <TextInput
+              label="ФИО"
+              value={fullName}
+              onChange={(e) => setFullName(e.currentTarget.value)}
+              error={errors.fullName}
+            />
+            <TextInput
+              label="Логин"
+              value={username}
+              onChange={(e) => setUsername(e.currentTarget.value)}
+              error={errors.username}
+            />
+            <Select
+              label="Подразделение"
+              searchable
+              data={(departments.data ?? []).map((x) => ({
+                value: String(x.id),
+                label: x.name,
+              }))}
+              value={departmentId}
+              onChange={setDepartmentId}
+              disabled={departments.isLoading || departments.isError}
+              error={
+                departments.isError
+                  ? 'Не удалось загрузить подразделения'
+                  : errors.departmentId
+              }
+            />
+            {departments.isError && (
+              <Button
+                variant="subtle"
+                onClick={() => void departments.refetch()}
+              >
+                Повторить загрузку подразделений
+              </Button>
+            )}
+            <Select
+              label="Роль"
+              data={(roles.data ?? []).map((x) => ({
+                value: x.code,
+                label: x.title,
+              }))}
+              value={role}
+              onChange={(value) => setRole(value as Role | null)}
+              disabled={roles.isLoading || roles.isError}
+              error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
+            />
+            {roles.isError && (
+              <Button variant="subtle" onClick={() => void roles.refetch()}>
+                Повторить загрузку ролей
+              </Button>
+            )}
+            {serverError && (
+              <Text role="alert" c="red">
+                {serverError}
+              </Text>
+            )}
+            <Group justify="flex-end">
+              <Button
+                variant="default"
+                onClick={requestClose}
+                disabled={isLoading}
+              >
+                Отмена
+              </Button>
+              <Button type="submit" loading={isLoading}>
+                Создать
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
+      <DiscardChangesModal
+        stackId="registration-discard"
+        opened={confirmDiscard}
+        onStay={stay}
+        onDiscard={discard}
+      />
+    </Modal.Stack>
   );
 }

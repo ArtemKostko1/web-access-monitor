@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { RoleCode as Role } from '../../../generated/prisma/enums.js';
@@ -25,13 +26,40 @@ export class CreateUserDto {
   @ApiProperty({
     example: 'Иван Иванов',
     pattern: '^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])',
+    maxLength: 150,
   })
   @IsString()
+  @MaxLength(150, { message: 'ФИО не должно превышать 150 символов' })
   @Matches(/\S/, { message: 'ФИО обязательно' })
   @Matches(/^(?![\s\S]*[\r\n\u0085\u2028\u2029])/, {
     message: 'ФИО должно быть одной строкой',
   })
   fullName!: string;
+
+  @ApiProperty({ enum: Role, enumName: 'Role' })
+  @IsEnum(Role)
+  role!: Role;
+}
+
+export class UpdateUserDto {
+  @ApiProperty({
+    example: 'Иван Иванов',
+    pattern: '^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])',
+    maxLength: 150,
+  })
+  @IsString()
+  @MaxLength(150, { message: 'ФИО не должно превышать 150 символов' })
+  @Matches(/\S/, { message: 'ФИО обязательно' })
+  @Matches(/^(?![\s\S]*[\r\n\u0085\u2028\u2029])/, {
+    message: 'ФИО должно быть одной строкой',
+  })
+  fullName!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 2147483647 })
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  departmentId!: number;
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   @IsEnum(Role)

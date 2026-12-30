@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -22,7 +23,12 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RoleCode as Role } from '../../generated/prisma/enums.js';
-import { CreateUserDto, SetBlockedDto, UserDto } from './dto/user.dto.js';
+import {
+  CreateUserDto,
+  SetBlockedDto,
+  UpdateUserDto,
+  UserDto,
+} from './dto/user.dto.js';
 import { Roles } from '../auth/guards/auth.guard.js';
 import { UserIdPipe } from '../auth/pipes/user-id.pipe.js';
 import { ListUsersQuery, UsersPageDto } from './dto/list-users.dto.js';
@@ -59,6 +65,32 @@ export class UsersController {
   @ApiConflictResponse()
   create(@Body() dto: CreateUserDto) {
     return this.users.createUser(dto);
+  }
+
+  @Patch(':id')
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
+  @ApiOperation({
+    summary: 'Изменить сотрудника',
+    description:
+      'Требуется роль ADMIN. Изменение подразделения сохраняется как перевод сотрудника. Логин не изменяется.',
+  })
+  @ApiOkResponse({ type: UserDto })
+  @ApiBadRequestResponse({
+    description: 'Некорректные данные или подразделение не найдено',
+  })
+  @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
+  @ApiConflictResponse({
+    description: 'Нельзя понизить роль последнего активного администратора',
+  })
+  update(
+    @Param('id', ParseIntPipe, UserIdPipe) id: number,
+    @Body() dto: UpdateUserDto,
+    @Req() request: { user: { id: number } },
+  ) {
+    return this.users.updateUser(id, dto, request.user.id);
   }
 
   @Patch(':id/blocked')

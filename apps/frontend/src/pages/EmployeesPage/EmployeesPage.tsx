@@ -14,6 +14,8 @@ import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
+import { EditEmployeeModal } from '../../components/EditEmployeeModal/EditEmployeeModal';
+import { TableActions } from '../../components/ui/TableActions/TableActions';
 
 export function EmployeesPage({
   accessToken,
@@ -23,6 +25,7 @@ export function EmployeesPage({
   role?: string;
 }) {
   const [registering, setRegistering] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
   const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
@@ -30,7 +33,7 @@ export function EmployeesPage({
     sortBy: 'fullName',
     order: 'asc',
   });
-  const { data, isLoading, isFetching, isError } = useEmployeesQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useEmployeesQuery({
     params: query,
     accessToken,
   });
@@ -93,6 +96,17 @@ export function EmployeesPage({
           }}
         />
       )}
+      {editing && role === 'ADMIN' && (
+        <EditEmployeeModal
+          employee={editing}
+          accessToken={accessToken}
+          onClose={() => setEditing(null)}
+          onUnavailable={() => {
+            setEditing(null);
+            void refetch();
+          }}
+        />
+      )}
       <DataTable
         title="Сотрудники"
         visibleRows={query.pageSize}
@@ -101,6 +115,11 @@ export function EmployeesPage({
         showEmptyState={data !== undefined && !isFetching && !isError}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
+        actions={
+          role === 'ADMIN'
+            ? (item) => <TableActions onEdit={() => setEditing(item)} />
+            : undefined
+        }
         headerAction={
           role === 'ADMIN' && (
             <Button

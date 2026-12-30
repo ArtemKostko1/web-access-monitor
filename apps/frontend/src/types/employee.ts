@@ -41,3 +41,9 @@ export interface CreateEmployee {
   departmentId: number;
   role: Role;
 }
+
+export interface UpdateEmployee {
+  fullName: string;
+  departmentId: number;
+  role: Role;
+}

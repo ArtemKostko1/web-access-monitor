@@ -4,6 +4,7 @@ import type {
   CreateEmployee,
   EmployeeQuery,
   EmployeesPageResult,
+  UpdateEmployee,
 } from '../types/employee';
 
 const employeesApi = baseApi.injectEndpoints({
@@ -38,6 +39,29 @@ const employeesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (result) => (result ? ['Employees'] : []),
     }),
+    updateEmployee: builder.mutation<
+      {
+        id: number;
+        fullName: string;
+        username: string;
+        role: Role;
+        blocked: boolean;
+      },
+      UpdateEmployee & { id: number; accessToken: string }
+    >({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ accessToken, id, ...body }) => ({
+        url: `users/${id}`,
+        method: 'PATCH',
+        body,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+    }),
   }),
 });
-export const { useEmployeesQuery, useCreateEmployeeMutation } = employeesApi;
+export const {
+  useEmployeesQuery,
+  useCreateEmployeeMutation,
+  useUpdateEmployeeMutation,
+} = employeesApi;

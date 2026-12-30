@@ -522,6 +522,70 @@
         ]
       }
     },
+    "/api/users/{id}": {
+      "patch": {
+        "description": "Требуется роль ADMIN. Изменение подразделения сохраняется как перевод сотрудника. Логин не изменяется.",
+        "operationId": "UsersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные или подразделение не найдено"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": "Сотрудник не найден"
+          },
+          "409": {
+            "description": "Нельзя понизить роль последнего активного администратора"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Изменить сотрудника",
+        "tags": [
+          "Пользователи"
+        ]
+      }
+    },
     "/api/users/{id}/blocked": {
       "patch": {
         "description": "Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.",
@@ -1614,7 +1678,8 @@
           "fullName": {
             "type": "string",
             "example": "Иван Иванов",
-            "pattern": "^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])"
+            "pattern": "^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])",
+            "maxLength": 150
           },
           "role": {
             "allOf": [
@@ -1661,6 +1726,34 @@
           "username",
           "role",
           "blocked"
+        ]
+      },
+      "UpdateUserDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Иван Иванов",
+            "pattern": "^(?![\\s\\S]*[\\r\\n\\u0085\\u2028\\u2029])",
+            "maxLength": 150
+          },
+          "departmentId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fullName",
+          "departmentId",
+          "role"
         ]
       },
       "SetBlockedDto": {
