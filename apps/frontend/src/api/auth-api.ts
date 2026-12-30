@@ -1,11 +1,14 @@
 import { baseApi } from './base-api';
 
-import type { Role } from '../types/role';
-import type { LoginCredentials, AccessTokenResponse } from '../types/auth';
+import type {
+  CurrentAccount,
+  LoginCredentials,
+  AccessTokenResponse,
+} from '../types/auth';
 
 const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    currentAccount: builder.query<{ role: Role }, string>({
+    currentAccount: builder.query<CurrentAccount, string>({
       query: (accessToken) => ({
         url: 'auth/me',
         headers: { Authorization: `Bearer ${accessToken}` },

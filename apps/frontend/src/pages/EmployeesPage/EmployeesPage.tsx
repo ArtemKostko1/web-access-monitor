@@ -1,8 +1,13 @@
 import { useState } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { Button, Group, Select, Text, TextInput } from '@mantine/core';
-import { useEmployeesQuery } from '../../api/employees-api';
+import {
+  useEmployeesQuery,
+  useSetEmployeeBlockedMutation,
+} from '../../api/employees-api';
+import { useCurrentAccountQuery } from '../../api/auth-api';
 import type { Employee, EmployeeQuery, SortBy } from '../../types/employee';
 import type { Role } from '../../types/role';
 import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../../constants/pagination';
@@ -15,6 +20,7 @@ import { TablePagination } from '../../components/ui/TablePagination/TablePagina
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 import { EditEmployeeModal } from '../../components/EditEmployeeModal/EditEmployeeModal';
+import { BlockEmployeeModal } from '../../components/BlockEmployeeModal/BlockEmployeeModal';
 import { TableActions } from '../../components/ui/TableActions/TableActions';
 
 export function EmployeesPage({
@@ -26,7 +32,13 @@ export function EmployeesPage({
 }) {
   const [registering, setRegistering] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [blocking, setBlocking] = useState<Employee | null>(null);
   const [created, setCreated] = useState(false);
+  const account = useCurrentAccountQuery(
+    role === 'ADMIN' ? accessToken : skipToken,
+  );
+  const [setBlocked, { isLoading: blockLoading }] =
+    useSetEmployeeBlockedMutation();
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: DEFAULT_DIRECTORY_PAGE_SIZE,
@@ -107,7 +119,24 @@ export function EmployeesPage({
           }}
         />
       )}
+      {blocking && role === 'ADMIN' && (
+        <BlockEmployeeModal
+          employee={blocking}
+          loading={blockLoading}
+          onConfirm={() =>
+            setBlocked({
+              id: blocking.id,
+              blocked: !blocking.blocked,
+              accessToken,
+            }).unwrap()
+          }
+          onClose={() => setBlocking(null)}
+        />
+      )}
       <DataTable
+        rowClassName={(item) =>
+          item.blocked ? styles.blockedRow : undefined
+        }
         title="Сотрудники"
         visibleRows={query.pageSize}
         scrollResetKey={`${query.page}:${query.pageSize}`}
@@ -117,7 +146,21 @@ export function EmployeesPage({
         recordKey={(x) => x.id}
         actions={
           role === 'ADMIN'
-            ? (item) => <TableActions onEdit={() => setEditing(item)} />
+            ? (item) => {
+                const currentId = account.data?.id;
+                const isOwnRow =
+                  currentId !== undefined && currentId === item.id;
+                return (
+                  <TableActions
+                    onEdit={() => setEditing(item)}
+                    onToggleBlock={
+                      isOwnRow ? undefined : () => setBlocking(item)
+                    }
+                    blocked={item.blocked}
+                    blockDisabled={blockLoading && blocking?.id === item.id}
+                  />
+                );
+              }
             : undefined
         }
         headerAction={

@@ -86,6 +86,8 @@ function overlays(): HTMLElement[] {
 it('показывает последний столбец Действия только администратору без выделения строки по клику', async () => {
   const fetchMock = vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname;
+    if (path.endsWith('/auth/me'))
+      return Response.json({ id: 11, role: 'ADMIN' });
     if (path.endsWith('/departments')) return Response.json(departments);
     if (path.endsWith('/roles')) return Response.json(roles);
     return Response.json({
@@ -524,6 +526,8 @@ it('при 404 закрывает модалку редактирования, �
     'fetch',
     vi.fn(async (request: Request) => {
       const path = new URL(request.url).pathname;
+      if (path.endsWith('/auth/me'))
+        return Response.json({ role: 'ADMIN' });
       if (path.endsWith('/departments')) return Response.json(departments);
       if (path.endsWith('/roles')) return Response.json(roles);
       if (request.method === 'PATCH')

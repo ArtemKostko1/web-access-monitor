@@ -46,10 +46,24 @@ const employeesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
     }),
+    setEmployeeBlocked: builder.mutation<
+      EmployeeAccount,
+      { id: number; blocked: boolean; accessToken: string }
+    >({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ accessToken, id, blocked }) => ({
+        url: `users/${id}/blocked`,
+        method: 'PATCH',
+        body: { blocked },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+    }),
   }),
 });
 export const {
   useEmployeesQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
+  useSetEmployeeBlockedMutation,
 } = employeesApi;
