@@ -97,3 +97,28 @@ it('clears row selection when Escape is pressed', async () => {
   await user.keyboard('{Escape}');
   expect(row).toHaveAttribute('aria-selected', 'false');
 });
+
+it('keeps row selection when Escape closes an open dialog', async () => {
+  render(
+    <>
+      <DataTable
+        title="Список"
+        columns={[
+          {
+            key: 'name',
+            title: 'Имя',
+            render: (row: { id: number; name: string }) => row.name,
+          },
+        ]}
+        records={[{ id: 1, name: 'Иван' }]}
+        recordKey={(row) => row.id}
+      />
+      <div role="dialog" />
+    </>,
+  );
+  const user = userEvent.setup();
+  const row = screen.getByText('Иван').closest('tr');
+  await user.click(screen.getByText('Иван'));
+  await user.keyboard('{Escape}');
+  expect(row).toHaveAttribute('aria-selected', 'true');
+});

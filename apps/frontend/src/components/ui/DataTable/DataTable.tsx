@@ -10,7 +10,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. Row selection is toggled by clicking a row and cleared with Escape. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. Row selection is toggled by clicking a row and cleared with Escape when no dialog is open. */
 export function DataTable<T>({
   title,
   columns,
@@ -43,7 +43,12 @@ export function DataTable<T>({
   useEffect(() => {
     if (selectedKey === null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedKey(null);
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"]')
+      )
+        setSelectedKey(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
