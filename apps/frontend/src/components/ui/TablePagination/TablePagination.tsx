@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Group, NativeSelect, Pagination, Text } from '@mantine/core';
 
 /** Displays the total, page selection and configurable number of rows per page. */
@@ -18,16 +19,23 @@ export function TablePagination({
   onPageSizeChange: (pageSize: number) => void;
   pageSizeOptions?: number[];
 }) {
+  const pageSizeId = useId();
   return (
     <Group justify="flex-end">
-      <NativeSelect
-        label="На странице"
-        value={String(pageSize)}
-        onChange={(event) =>
-          onPageSizeChange(Number(event.currentTarget.value))
-        }
-        data={pageSizeOptions.map(String)}
-      />
+      <Group gap="xs" wrap="nowrap">
+        <Text component="label" htmlFor={pageSizeId}>
+          На странице
+        </Text>
+        <NativeSelect
+          id={pageSizeId}
+          w={80}
+          value={String(pageSize)}
+          onChange={(event) =>
+            onPageSizeChange(Number(event.currentTarget.value))
+          }
+          data={pageSizeOptions.map(String)}
+        />
+      </Group>
       <Text>Всего: {total}</Text>
       <Pagination total={pages} value={page} onChange={onChange} />
     </Group>
