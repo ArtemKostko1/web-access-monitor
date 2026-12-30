@@ -47,19 +47,20 @@ export function EmployeesPage({
     params: query,
     accessToken,
   });
-  const refreshAfterRemoval = async () => {
-    const refreshed = (await refetch()).data;
+  const [lastSyncedData, setLastSyncedData] = useState(data);
+  if (data !== lastSyncedData) {
+    setLastSyncedData(data);
     if (
-      refreshed &&
       query.page > 1 &&
-      refreshed.items.length === 0 &&
-      refreshed.total > 0
+      data &&
+      data.items.length === 0 &&
+      data.total > 0
     ) {
       setQuery((current) =>
         current.page > 1 ? { ...current, page: current.page - 1 } : current,
       );
     }
-  };
+  }
   useTableLoadError(isError, 'Не удалось загрузить список сотрудников');
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
@@ -143,7 +144,6 @@ export function EmployeesPage({
           employee={deleting}
           accessToken={accessToken}
           onClose={() => setDeleting(null)}
-          onListChanged={refreshAfterRemoval}
         />
       )}
       <DataTable

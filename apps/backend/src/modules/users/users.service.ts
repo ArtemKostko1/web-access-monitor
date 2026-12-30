@@ -23,11 +23,7 @@ export class UsersService {
     const passwordHash = await hash('Temp1234', 12);
     try {
       const user = await this.db.$transaction(async (tx) => {
-        const departments = await tx.$queryRaw<
-          { id: number }[]
-        >`SELECT id FROM departments WHERE id = ${dto.departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
-        if (!departments.length)
-          throw new BadRequestException('Подразделение не найдено');
+        await this.lockActiveDepartment(tx, dto.departmentId);
         return tx.user.create({
           data: {
             fullName: dto.fullName.trim(),
@@ -117,6 +113,18 @@ export class UsersService {
     return target;
   }
 
+  /** Locks an active department row FOR UPDATE or throws 400 when missing or soft-deleted. */
+  private async lockActiveDepartment(
+    tx: Prisma.TransactionClient,
+    departmentId: number,
+  ): Promise<void> {
+    const departments = await tx.$queryRaw<
+      { id: number }[]
+    >`SELECT id FROM departments WHERE id = ${departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
+    if (!departments.length)
+      throw new BadRequestException('Подразделение не найдено');
+  }
+
   /** Updates employee full name, department and role, recording a transfer when the department changes. */
   async updateUser(
     id: number,
@@ -127,11 +135,7 @@ export class UsersService {
       const activeAdmins =
         dto.role === RoleCode.ADMIN ? null : await this.lockActiveAdmins(tx);
       const target = await this.lockTargetUser(tx, id);
-      const departments = await tx.$queryRaw<
-        { id: number }[]
-      >`SELECT id FROM departments WHERE id = ${dto.departmentId} AND "deletedAt" IS NULL FOR UPDATE`;
-      if (!departments.length)
-        throw new BadRequestException('Подразделение не найдено');
+      await this.lockActiveDepartment(tx, dto.departmentId);
       if (activeAdmins) this.assertNotLastActiveAdmin(activeAdmins, target);
       const updated = await tx.user.update({
         where: { id },

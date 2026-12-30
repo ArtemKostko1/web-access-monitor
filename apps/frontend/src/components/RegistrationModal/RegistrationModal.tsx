@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Button, Select, Text, TextInput } from '@mantine/core';
+import { Text, TextInput } from '@mantine/core';
 import { useCreateEmployeeMutation } from '../../api/employees-api';
 import type { Role } from '../../types/role';
-import { useDepartmentsQuery } from '../../api/departments-api';
-import { useRolesQuery } from '../../api/roles-api';
 import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { DirectoryModalForm } from '../ui/DirectoryModalForm/DirectoryModalForm';
+import { EmployeeDepartmentRoleFields } from '../EmployeeDepartmentRoleFields/EmployeeDepartmentRoleFields';
 
 /** Opens the registration form; onSuccess receives the username after the account is created. */
 export function RegistrationModal({
@@ -23,8 +22,6 @@ export function RegistrationModal({
   const [role, setRole] = useState<Role | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
-  const departments = useDepartmentsQuery(accessToken);
-  const roles = useRolesQuery(accessToken);
   const [create] = useCreateEmployeeMutation();
   const isDirty =
     fullName.trim() !== '' ||
@@ -72,7 +69,6 @@ export function RegistrationModal({
       onClose={onClose}
       onSubmit={submit}
       submitLabel="Создать"
-      noValidate
       stackId="registration-form"
       discardStackId="registration-discard"
     >
@@ -88,43 +84,15 @@ export function RegistrationModal({
         onChange={(e) => setUsername(e.currentTarget.value)}
         error={errors.username}
       />
-      <Select
-        label="Подразделение"
-        searchable
-        data={(departments.data ?? []).map((x) => ({
-          value: String(x.id),
-          label: x.name,
-        }))}
-        value={departmentId}
-        onChange={setDepartmentId}
-        disabled={departments.isLoading || departments.isError}
-        error={
-          departments.isError
-            ? 'Не удалось загрузить подразделения'
-            : errors.departmentId
-        }
+      <EmployeeDepartmentRoleFields
+        accessToken={accessToken}
+        departmentId={departmentId}
+        role={role}
+        departmentError={errors.departmentId}
+        roleError={errors.role}
+        onDepartmentChange={setDepartmentId}
+        onRoleChange={setRole}
       />
-      {departments.isError && (
-        <Button variant="subtle" onClick={() => void departments.refetch()}>
-          Повторить загрузку подразделений
-        </Button>
-      )}
-      <Select
-        label="Роль"
-        data={(roles.data ?? []).map((x) => ({
-          value: x.code,
-          label: x.title,
-        }))}
-        value={role}
-        onChange={(value) => setRole(value as Role | null)}
-        disabled={roles.isLoading || roles.isError}
-        error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
-      />
-      {roles.isError && (
-        <Button variant="subtle" onClick={() => void roles.refetch()}>
-          Повторить загрузку ролей
-        </Button>
-      )}
       {serverError && (
         <Text role="alert" c="red">
           {serverError}

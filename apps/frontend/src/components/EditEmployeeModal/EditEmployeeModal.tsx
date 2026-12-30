@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Button, Select, Text, TextInput } from '@mantine/core';
+import { Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useDepartmentsQuery } from '../../api/departments-api';
-import { useRolesQuery } from '../../api/roles-api';
 import { useUpdateEmployeeMutation } from '../../api/employees-api';
 import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { DirectoryModalForm } from '../ui/DirectoryModalForm/DirectoryModalForm';
+import { EmployeeDepartmentRoleFields } from '../EmployeeDepartmentRoleFields/EmployeeDepartmentRoleFields';
+import { showEmployeeUnavailableNotification } from '../../utils/employee-notifications';
 import type { Employee } from '../../types/employee';
 import type { Role } from '../../types/role';
 
@@ -31,8 +31,6 @@ export function EditEmployeeModal({
   const [role, setRole] = useState<Role | null>(employee.role);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
-  const departments = useDepartmentsQuery(accessToken);
-  const roles = useRolesQuery(accessToken);
   const [update] = useUpdateEmployeeMutation();
 
   const isDirty =
@@ -68,10 +66,7 @@ export function EditEmployeeModal({
       const status = getApiErrorStatus(error);
       if (status === 404) {
         onUnavailable();
-        notifications.show({
-          message: 'Сотрудник больше недоступен или уже удалён',
-          color: 'yellow',
-        });
+        showEmployeeUnavailableNotification();
         return;
       }
       const message = getApiErrorDetail(error);
@@ -106,46 +101,18 @@ export function EditEmployeeModal({
         error={errors.fullName}
       />
       <TextInput label="Логин" value={employee.username} readOnly />
-      <Select
-        label="Подразделение"
-        searchable
-        data={(departments.data ?? []).map((item) => ({
-          value: String(item.id),
-          label: item.name,
-        }))}
-        value={departmentId}
-        onChange={(value) => {
+      <EmployeeDepartmentRoleFields
+        accessToken={accessToken}
+        departmentId={departmentId}
+        role={role}
+        departmentError={errors.departmentId}
+        roleError={errors.role}
+        onDepartmentChange={(value) => {
           setDepartmentId(value);
           setErrors((current) => ({ ...current, departmentId: '' }));
         }}
-        disabled={departments.isLoading || departments.isError}
-        error={
-          departments.isError
-            ? 'Не удалось загрузить подразделения'
-            : errors.departmentId
-        }
+        onRoleChange={setRole}
       />
-      {departments.isError && (
-        <Button variant="subtle" onClick={() => void departments.refetch()}>
-          Повторить загрузку подразделений
-        </Button>
-      )}
-      <Select
-        label="Роль"
-        data={(roles.data ?? []).map((item) => ({
-          value: item.code,
-          label: item.title,
-        }))}
-        value={role}
-        onChange={(value) => setRole(value as Role | null)}
-        disabled={roles.isLoading || roles.isError}
-        error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
-      />
-      {roles.isError && (
-        <Button variant="subtle" onClick={() => void roles.refetch()}>
-          Повторить загрузку ролей
-        </Button>
-      )}
       {serverError && (
         <Text role="alert" c="red">
           {serverError}

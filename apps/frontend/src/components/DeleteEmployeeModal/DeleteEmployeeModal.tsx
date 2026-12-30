@@ -1,34 +1,29 @@
 import { useState } from 'react';
-import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { baseApi } from '../../api/base-api';
 import { useDeleteEmployeeMutation } from '../../api/employees-api';
 import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { useAppDispatch } from '../../store/hooks';
 import type { Employee } from '../../types/employee';
+import { EmployeeConfirmModal } from '../EmployeeConfirmModal/EmployeeConfirmModal';
+import { showEmployeeUnavailableNotification } from '../../utils/employee-notifications';
 
 const genericErrorMessage =
   'Не удалось удалить сотрудника. Попробуйте повторить ещё раз';
 
-/** Confirms employee soft deletion, keeping the dialog open with 409 or network errors and refreshing the list on 404. */
+/** Confirms employee soft deletion, keeping the dialog open with 409 or network errors; refreshes the Employees list on success (via RTK Query tag invalidation) and on 404. */
 export function DeleteEmployeeModal({
   employee,
   accessToken,
   onClose,
-  onListChanged,
 }: {
   employee: Employee;
   accessToken: string;
   onClose: () => void;
-  onListChanged: () => Promise<unknown>;
 }) {
   const [serverError, setServerError] = useState('');
   const dispatch = useAppDispatch();
   const [remove, { isLoading: loading }] = useDeleteEmployeeMutation();
-
-  const requestClose = () => {
-    if (!loading) onClose();
-  };
 
   const confirm = async () => {
     if (loading) return;
@@ -37,17 +32,12 @@ export function DeleteEmployeeModal({
       await remove({ id: employee.id, accessToken }).unwrap();
       notifications.show({ message: 'Сотрудник удалён', color: 'green' });
       onClose();
-      void onListChanged();
     } catch (error) {
       const status = getApiErrorStatus(error);
       if (status === 404) {
         void dispatch(baseApi.util.invalidateTags(['Employees']));
         onClose();
-        notifications.show({
-          message: 'Сотрудник больше недоступен или уже удалён',
-          color: 'yellow',
-        });
-        void onListChanged();
+        showEmployeeUnavailableNotification();
         return;
       }
       if (status === 409) {
@@ -59,44 +49,17 @@ export function DeleteEmployeeModal({
   };
 
   return (
-    <Modal
+    <EmployeeConfirmModal
       stackId="employee-delete-confirmation"
-      opened
-      onClose={requestClose}
       title="Удаление сотрудника"
-      centered
-      closeOnEscape={!loading}
-      closeOnClickOutside={!loading}
-      withCloseButton={!loading}
-      closeButtonProps={{ 'aria-label': 'Закрыть' }}
-    >
-      <Stack>
-        <Text>
-          {employee.fullName} (логин: {employee.username})
-        </Text>
-        <Text>
-          Сотрудник будет исключён из списка действующих, его доступ к системе
-          прекратится, а исторические и аналитические данные сохранятся.
-        </Text>
-        {serverError && (
-          <Text role="alert" c="red">
-            {serverError}
-          </Text>
-        )}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={requestClose} disabled={loading}>
-            Отмена
-          </Button>
-          <Button
-            color="red"
-            loading={loading}
-            disabled={loading}
-            onClick={() => void confirm()}
-          >
-            Удалить
-          </Button>
-        </Group>
-      </Stack>
-    </Modal>
+      employeeLabel={`${employee.fullName} (логин: ${employee.username})`}
+      description="Сотрудник будет исключён из списка действующих, его доступ к системе прекратится, а исторические и аналитические данные сохранятся."
+      confirmLabel="Удалить"
+      confirmColor="red"
+      loading={loading}
+      serverError={serverError}
+      onConfirm={() => void confirm()}
+      onClose={onClose}
+    />
   );
 }

@@ -13,7 +13,6 @@ export function DirectoryModalForm({
   stackId = 'directory-form',
   discardStackId = 'discard-confirmation',
   submitLabel = 'Сохранить',
-  noValidate = false,
 }: {
   title: string;
   isDirty: boolean;
@@ -23,7 +22,6 @@ export function DirectoryModalForm({
   stackId?: string;
   discardStackId?: string;
   submitLabel?: string;
-  noValidate?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const { confirmDiscard, requestClose, stay, discard } = useConfirmDiscard(
@@ -54,7 +52,7 @@ export function DirectoryModalForm({
         withCloseButton={!loading}
         closeButtonProps={{ 'aria-label': 'Закрыть' }}
       >
-        <form noValidate={noValidate} onSubmit={(event) => void submit(event)}>
+        <form onSubmit={(event) => void submit(event)}>
           <Stack>
             {children}
             <Group justify="flex-end">
