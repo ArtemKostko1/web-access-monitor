@@ -1,0 +1,45 @@
+.icons {
+  position: relative;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+
+.moon,
+.sun {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 220ms ease-out,
+    opacity 220ms ease-out;
+}
+
+.moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+.icons[data-scheme='dark'] .moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+
+.icons[data-scheme='dark'] .sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moon,
+  .sun,
+  .icons[data-scheme='dark'] .moon,
+  .icons[data-scheme='dark'] .sun {
+    transition: none;
+    transform: none;
+  }
+}

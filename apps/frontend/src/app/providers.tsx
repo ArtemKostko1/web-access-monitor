@@ -8,7 +8,7 @@ import { store } from '../store/store';
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <Provider store={store}>
-      <MantineProvider theme={theme}>
+      <MantineProvider theme={theme} defaultColorScheme="light">
         <Notifications />
         {children}
       </MantineProvider>

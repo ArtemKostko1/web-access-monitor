@@ -1,4 +1,5 @@
 import { Button, Group, Text } from '@mantine/core';
+import { ColorSchemeToggle } from '../ColorSchemeToggle/ColorSchemeToggle';
 import styles from './Header.module.css';
 
 /** Displays application actions and the mobile menu toggle. */
@@ -29,9 +30,12 @@ export function Header({
           )}
           <Text fw={700}>Web Access Monitor</Text>
         </Group>
-        <Button variant="subtle" loading={loggingOut} onClick={onLogout}>
-          Выйти
-        </Button>
+        <Group gap="xs" wrap="nowrap">
+          <ColorSchemeToggle />
+          <Button variant="subtle" loading={loggingOut} onClick={onLogout}>
+            Выйти
+          </Button>
+        </Group>
       </Group>
     </header>
   );
