@@ -100,17 +100,22 @@ export class UsersController {
     schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
   })
   @ApiOperation({
-    summary: 'Заблокировать или возобновить доступ',
+    summary: 'Заблокировать или разблокировать сотрудника',
     description:
-      'Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.',
+      'Требуется роль ADMIN. Блокировка прекращает доступ учётной записи и отзывает её refresh-сессии. Самоблокировка и блокировка последнего активного администратора запрещены.',
   })
   @ApiOkResponse({ type: UserDto })
   @ApiBadRequestResponse()
-  @ApiNotFoundResponse()
+  @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
+  @ApiConflictResponse({
+    description:
+      'Самоблокировка или блокировка последнего активного администратора запрещены',
+  })
   setBlocked(
     @Param('id', ParseIntPipe, UserIdPipe) id: number,
     @Body() dto: SetBlockedDto,
+    @Req() request: { user: { id: number } },
   ) {
-    return this.users.setBlocked(id, dto.blocked);
+    return this.users.setBlocked(id, dto.blocked, request.user.id);
   }
 }

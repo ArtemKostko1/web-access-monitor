@@ -35,6 +35,9 @@ export class ChangePasswordDto {
 }
 
 export class CurrentAccountDto {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  id!: number;
+
   @ApiProperty({ enum: RoleCode, enumName: 'Role' })
   role!: RoleCode;
 }

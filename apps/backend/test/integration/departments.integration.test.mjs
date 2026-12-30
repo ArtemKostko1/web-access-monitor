@@ -383,17 +383,24 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       (await request('/users?sortBy=invalid', { token })).status,
       400,
     );
+    const assertCurrentAccount = (body, role) => {
+      assert.deepEqual(Object.keys(body).sort(), ['id', 'role']);
+      assert.equal(Number.isInteger(body.id) && body.id > 0, true);
+      assert.equal(body.role, role);
+    };
     const adminRole = await request('/auth/me', { token });
-    assert.deepEqual(adminRole.body, { role: 'ADMIN' });
+    assertCurrentAccount(adminRole.body, 'ADMIN');
     assert.equal((await request('/auth/me')).status, 401);
     const analyst = (await login('alpha')).body.accessToken;
     const employee = (await login('worker')).body.accessToken;
-    assert.deepEqual((await request('/auth/me', { token: analyst })).body, {
-      role: 'ANALYST',
-    });
-    assert.deepEqual((await request('/auth/me', { token: employee })).body, {
-      role: 'EMPLOYEE',
-    });
+    assertCurrentAccount(
+      (await request('/auth/me', { token: analyst })).body,
+      'ANALYST',
+    );
+    assertCurrentAccount(
+      (await request('/auth/me', { token: employee })).body,
+      'EMPLOYEE',
+    );
     assert.equal(
       (await request('/departments', { token: analyst })).status,
       200,

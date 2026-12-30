@@ -146,11 +146,35 @@ export class UsersService {
     });
   }
 
-  /** Changes access status and revokes refresh sessions when blocking. */
-  async setBlocked(id: number, blocked: boolean): Promise<UserDto> {
+  /** Changes access status of an active account, guarding self-block and the last active admin, and revokes refresh sessions when blocking. */
+  async setBlocked(
+    id: number,
+    blocked: boolean,
+    actorId: number,
+  ): Promise<UserDto> {
     return this.db.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id } });
-      if (!user) throw new NotFoundException('Пользователь не найден');
+      const activeAdmins = blocked
+        ? await this.lockActiveAdmins(tx)
+        : null;
+      const targets = await tx.$queryRaw<
+        {
+          id: number;
+          roleCode: RoleCode;
+          blocked: boolean;
+        }[]
+      >`SELECT u.id, r.code AS "roleCode", u.blocked FROM "User" u JOIN "Role" r ON r.id = u."roleId" WHERE u.id = ${id} AND u."deletedAt" IS NULL FOR UPDATE OF u`;
+      const target = targets[0];
+      if (!target) throw new NotFoundException('Сотрудник не найден');
+      if (blocked && id === actorId)
+        throw new ConflictException(
+          'Нельзя заблокировать собственную учётную запись',
+        );
+      if (blocked && activeAdmins)
+        this.assertNotLastActiveAdmin(activeAdmins, {
+          id: target.id,
+          roleCode: target.roleCode,
+          blocked: target.blocked,
+        });
       const updated = await tx.user.update({
         where: { id },
         data: { blocked },

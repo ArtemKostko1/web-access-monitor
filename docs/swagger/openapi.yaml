@@ -24,7 +24,7 @@ paths:
           description: ""
       security:
         - access-token: []
-      summary: Получить роль текущей учётной записи
+      summary: Получить идентификатор и роль текущей учётной записи
       tags: &a2
         - Авторизация
   /api/auth/login:
@@ -336,7 +336,9 @@ paths:
       tags: *a6
   /api/users/{id}/blocked:
     patch:
-      description: Требуется роль ADMIN. Блокировка отзывает refresh token пользователя.
+      description: Требуется роль ADMIN. Блокировка прекращает доступ учётной записи и
+        отзывает её refresh-сессии. Самоблокировка и блокировка последнего
+        активного администратора запрещены.
       operationId: UsersController_setBlocked
       parameters:
         - name: id
@@ -364,9 +366,12 @@ paths:
         "401": *a3
         "403": *a4
         "404":
-          description: ""
+          description: Сотрудник не найден
+        "409":
+          description: Самоблокировка или блокировка последнего активного администратора
+            запрещены
       security: *a5
-      summary: Заблокировать или возобновить доступ
+      summary: Заблокировать или разблокировать сотрудника
       tags: *a6
   /api/roles:
     get:
@@ -883,10 +888,14 @@ components:
     CurrentAccountDto:
       type: object
       properties:
+        id:
+          type: integer
+          minimum: 1
         role:
           allOf:
             - $ref: "#/components/schemas/Role"
       required:
+        - id
         - role
     LoginDto:
       type: object
