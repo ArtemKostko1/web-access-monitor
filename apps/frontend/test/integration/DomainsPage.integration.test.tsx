@@ -181,7 +181,17 @@ it('выбирает число доменов в футере и возвращ
       const url = new URL(request.url);
       if (url.pathname.endsWith('/categories')) return Response.json([]);
       requests.push(url);
-      return Response.json({ items: [], total: 100 });
+      return Response.json({
+        items: Array.from(
+          { length: Number(url.searchParams.get('limit')) },
+          (_, index) => ({
+            id: index + 1,
+            name: `domain${index}.example`,
+            category: { id: 2, name: 'Новости', isSystem: false },
+          }),
+        ),
+        total: 100,
+      });
     }),
   );
   const store = configureStore({
@@ -195,6 +205,12 @@ it('выбирает число доменов в футере и возвращ
         <DomainsPage accessToken="token" role="ANALYST" />
       </MantineProvider>
     </Provider>,
+  );
+  expect(await screen.findByLabelText('На странице')).toHaveValue('15');
+  expect(await screen.findByText('domain14.example')).toBeInTheDocument();
+  expect(screen.queryByText('domain15.example')).not.toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(requests[0]?.searchParams.get('limit')).toBe('15'),
   );
   await userEvent.click(await screen.findByRole('button', { name: '2' }));
   await vi.waitFor(() =>
@@ -210,4 +226,10 @@ it('выбирает число доменов в футере и возвращ
     expect(requests.at(-1)?.searchParams.get('limit')).toBe('25');
     expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
   });
+  expect(await screen.findByText('domain24.example')).toBeInTheDocument();
+  await userEvent.selectOptions(selector, '15');
+  expect(selector).toHaveValue('15');
+  await vi.waitFor(() =>
+    expect(screen.queryByText('domain15.example')).not.toBeInTheDocument(),
+  );
 });

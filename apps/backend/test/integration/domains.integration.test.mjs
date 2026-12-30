@@ -245,6 +245,38 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal((await request('/domains?limit=20', { token })).status, 400);
   });
+  it('supports 15 domains per page without changing the existing API default', async () => {
+    const token = (await login()).body.accessToken;
+    await Promise.all(
+      Array.from({ length: 17 }, (_, index) =>
+        request('/domains', {
+          method: 'POST',
+          token,
+          body: { name: `rowsize${String(index).padStart(2, '0')}.example` },
+        }),
+      ),
+    );
+    const first = await request('/domains?search=rowsize&limit=15&page=1', {
+      token,
+    });
+    const second = await request('/domains?search=rowsize&limit=15&page=2', {
+      token,
+    });
+    const defaultPage = await request('/domains?search=rowsize', { token });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.total, 17);
+    assert.equal(first.body.items.length, 15);
+    assert.equal(second.status, 200);
+    assert.equal(second.body.items.length, 2);
+    assert.equal(defaultPage.body.items.length, 10);
+    for (const limit of [10, 25, 50]) {
+      assert.equal(
+        (await request(`/domains?search=rowsize&limit=${limit}`, { token }))
+          .status,
+        200,
+      );
+    }
+  });
   it('enforces access for analysts and employees', async () => {
     const passwordHash = hashSync('password123', 4);
     docker(

@@ -33,7 +33,7 @@ export function DomainsPage({
   const [sort, setSort] = useState('name');
   const [direction, setDirection] = useState('asc');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(15);
   const [editing, setEditing] = useState<Domain | null | undefined>();
   const [removing, setRemoving] = useState<Domain | null>(null);
   const categories = useCategoriesQuery(accessToken);
@@ -157,7 +157,6 @@ export function DomainsPage({
             page={page}
             onChange={setPage}
             pageSize={limit}
-            pageSizeOptions={[10, 25, 50]}
             onPageSizeChange={(value) => {
               setLimit(value);
               setPage(1);
