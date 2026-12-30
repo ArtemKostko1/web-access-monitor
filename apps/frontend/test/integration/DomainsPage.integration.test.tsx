@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import { configureStore } from '@reduxjs/toolkit';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -232,4 +233,34 @@ it('выбирает число доменов в футере и возвращ
   await vi.waitFor(() =>
     expect(screen.queryByText('domain15.example')).not.toBeInTheDocument(),
   );
+});
+
+it('показывает пустую таблицу без уведомления, если домены не получены', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      request.url.includes('/categories')
+        ? Response.json([])
+        : Response.json({ message: 'Ошибка сервера' }, { status: 500 }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <Notifications />
+        <DomainsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const message = await screen.findByText('Данные отсутствуют');
+  expect(message).toBeVisible();
+  expect(message.closest('[role="status"]')?.querySelector('svg')).toBeVisible();
+  expect(
+    screen.queryByText('Не удалось загрузить домены'),
+  ).not.toBeInTheDocument();
 });

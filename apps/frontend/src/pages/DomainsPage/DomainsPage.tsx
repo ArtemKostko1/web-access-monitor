@@ -48,7 +48,11 @@ export function DomainsPage({
     page,
     limit,
   });
-  useTableLoadError(domains.isError, 'Не удалось загрузить домены');
+  const records = domains.data?.items ?? [];
+  useTableLoadError(
+    domains.isError && records.length > 0,
+    'Не удалось загрузить домены',
+  );
   const [save] = useSaveDomainMutation();
   const [remove] = useDeleteDomainMutation();
   const toggle = (field: string) => {
@@ -61,10 +65,8 @@ export function DomainsPage({
       <DataTable
         title="Домены"
         scrollResetKey={`${page}:${limit}`}
-        showEmptyState={
-          domains.data !== undefined && !domains.isFetching && !domains.isError
-        }
-        records={domains.data?.items ?? []}
+        showEmptyState={!domains.isFetching && !domains.isUninitialized}
+        records={records}
         recordKey={(item) => item.id}
         headerAction={
           role === 'ADMIN' && (
