@@ -25,6 +25,7 @@ export const baseApi = createApi({
       api.endpoint !== 'categories' &&
       api.endpoint !== 'createCategory' &&
       api.endpoint !== 'updateCategory' &&
+      api.endpoint !== 'deleteCategory' &&
       api.endpoint !== 'departments' &&
       api.endpoint !== 'createDepartment' &&
       api.endpoint !== 'updateDepartment' &&

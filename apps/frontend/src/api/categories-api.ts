@@ -48,7 +48,8 @@ const categoriesApi = baseApi.injectEndpoints({
         body: { name },
         headers: { Authorization: `Bearer ${accessToken}` },
       }),
-      invalidatesTags: (_result, error) => (error ? [] : ['Categories']),
+      invalidatesTags: (_result, error) =>
+        error ? [] : ['Categories', 'Domains'],
     }),
   }),
 });

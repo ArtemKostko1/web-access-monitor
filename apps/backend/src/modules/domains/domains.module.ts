@@ -6,5 +6,6 @@ import { DomainsService } from './domains.service.js';
   imports: [DatabaseModule],
   controllers: [DomainsController],
   providers: [DomainsService],
+  exports: [DomainsService],
 })
 export class DomainsModule {}

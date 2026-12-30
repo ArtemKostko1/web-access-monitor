@@ -474,4 +474,76 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       );
     }
   });
+  it('classifies addresses using the nearest active domain and creates unknown domains concurrently', async () => {
+    const { DomainsService } =
+      await import('../../dist/modules/domains/domains.service.js');
+    const domains = app.get(DomainsService);
+    const token = (await login()).body.accessToken;
+    const category = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'Классификация' },
+      })
+    ).body;
+    await request('/domains', {
+      method: 'POST',
+      token,
+      body: { name: 'parent.example', categoryId: category.id },
+    });
+    const system = (await request('/categories', { token })).body.find(
+      (item) => item.isSystem,
+    );
+    await request('/domains', {
+      method: 'POST',
+      token,
+      body: { name: 'child.parent.example' },
+    });
+    assert.deepEqual(
+      await domains.classify('https://other.parent.example/path'),
+      { id: category.id, name: category.name },
+    );
+    assert.deepEqual(await domains.classify('child.parent.example'), {
+      id: system.id,
+      name: system.name,
+    });
+    assert.deepEqual(await domains.classify('not a domain'), {
+      id: system.id,
+      name: system.name,
+    });
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        domains.classify('https://new.example/path'),
+      ),
+    );
+    assert.ok(results.every((result) => result.id === system.id));
+    assert.equal(
+      (await request('/domains?search=new.example', { token })).body.total,
+      1,
+    );
+    assert.equal(
+      (await request('/domains?search=other.parent.example', { token })).body
+        .total,
+      0,
+    );
+    const snapshot = await domains.classify('parent.example');
+    await request(`/categories/${category.id}`, {
+      method: 'PATCH',
+      token,
+      body: { name: 'Новое название' },
+    });
+    assert.equal(snapshot.name, 'Классификация');
+  });
+  it('returns domains in identifier order when sorting is cleared', async () => {
+    const token = (await login()).body.accessToken;
+    for (const name of ['zsort.example', 'asort.example'])
+      await request('/domains', { method: 'POST', token, body: { name } });
+    const result = await request('/domains?search=sort.example&sort=id', {
+      token,
+    });
+    assert.deepEqual(
+      result.body.items.map((item) => item.name),
+      ['zsort.example', 'asort.example'],
+    );
+  });
 });

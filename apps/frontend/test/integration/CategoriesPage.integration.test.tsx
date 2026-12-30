@@ -398,3 +398,51 @@ it('отменяет сортировку категорий в цикле со�
   expect(header).not.toHaveAttribute('aria-sort', 'ascending');
   expect(header).not.toHaveAttribute('aria-sort', 'descending');
 });
+
+it('сохраняет выбранную замену при сетевой ошибке удаления', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'DELETE') throw new TypeError('Network error');
+      return Response.json([
+        { id: 1, name: 'Не определено', isSystem: true },
+        { id: 2, name: 'Новости', isSystem: false },
+        { id: 3, name: 'Работа', isSystem: false },
+      ]);
+    }),
+  );
+  const unavailable = vi.fn();
+  window.addEventListener('app:server-unavailable', unavailable);
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  try {
+    render(
+      <Provider store={store}>
+        <MantineProvider>
+          <CategoriesPage accessToken="token" role="ADMIN" />
+        </MantineProvider>
+      </Provider>,
+    );
+    const row = (await screen.findByText('Новости')).closest('tr')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+    await userEvent.selectOptions(
+      screen.getByLabelText('Категория замены'),
+      '3',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Подтвердить удаление' }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Подтвердить удаление' }),
+      ).toBeEnabled(),
+    );
+    expect(screen.getByLabelText('Категория замены')).toHaveValue('3');
+    expect(unavailable).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener('app:server-unavailable', unavailable);
+  }
+});

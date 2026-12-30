@@ -1207,7 +1207,8 @@
               "type": "string",
               "enum": [
                 "name",
-                "category"
+                "category",
+                "id"
               ]
             }
           },

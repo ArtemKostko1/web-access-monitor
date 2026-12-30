@@ -9,7 +9,7 @@ import { domainToASCII, domainToUnicode } from 'node:url';
 import { DatabaseService } from '../prisma/database.service.js';
 import { DomainDto, DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
 
-function normalize(input: string): string {
+export function normalizeDomain(input: string): string {
   const value = input.trim();
   if (!value || /\s/.test(value) || /\\/.test(value))
     throw new BadRequestException('Недопустимый адрес домена');
@@ -87,15 +87,59 @@ export class DomainsService {
         where,
         select,
         orderBy:
-          sort === 'category'
-            ? [{ category: { name: direction } }, { id: 'asc' }]
-            : [{ displayName: direction }, { id: 'asc' }],
+          sort === 'id'
+            ? { id: 'asc' }
+            : sort === 'category'
+              ? [{ category: { name: direction } }, { id: 'asc' }]
+              : [{ displayName: direction }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.db.resourceDomain.count({ where }),
     ]);
     return { items: items.map(display), total };
+  }
+  /** Resolves an address for activity processing, returning a category snapshot. */
+  async classify(address: string): Promise<{ id: number; name: string }> {
+    const system = await this.db.resourceCategory.findFirstOrThrow({
+      where: { isSystem: true, deletedAt: null },
+      select: { id: true, name: true },
+    });
+    let name: string;
+    try {
+      name = normalizeDomain(address);
+    } catch (error) {
+      if (error instanceof BadRequestException) return system;
+      throw error;
+    }
+    const labels = name.split('.');
+    const candidates = labels
+      .slice(0, -1)
+      .map((_, index) => labels.slice(index).join('.'));
+    const find = async () => {
+      const domains = await this.db.resourceDomain.findMany({
+        where: { name: { in: candidates }, deletedAt: null },
+        select: { name: true, category: { select: { id: true, name: true } } },
+      });
+      for (const candidate of candidates) {
+        const match = domains.find((domain) => domain.name === candidate);
+        if (match) return match.category;
+      }
+      return undefined;
+    };
+    const existing = await find();
+    if (existing) return existing;
+    // Serialize creation with category removal and ignore concurrent domain creation.
+    await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM resource_categories WHERE id = ${system.id} FOR UPDATE`;
+      await tx.resourceDomain.createMany({
+        data: [
+          { name, displayName: domainToUnicode(name), categoryId: system.id },
+        ],
+        skipDuplicates: true,
+      });
+    });
+    return (await find()) ?? system;
   }
   /** Creates or updates an active domain; rejects invalid names, categories and duplicates. */
   save(dto: SaveDomainDto, id?: number): Promise<DomainDto> {
@@ -106,7 +150,7 @@ export class DomainsService {
     id: number | undefined,
     retried: boolean,
   ): Promise<DomainDto> {
-    const name = normalize(dto.name);
+    const name = normalizeDomain(dto.name);
     try {
       return await this.db.$transaction(async (tx) => {
         const category = await tx.resourceCategory.findFirst({

@@ -693,6 +693,7 @@ paths:
             enum:
               - name
               - category
+              - id
         - name: direction
           required: false
           in: query

@@ -66,8 +66,8 @@ export function DomainsPage({
   const [remove] = useDeleteDomainMutation();
   const toggle = (field: string) => {
     if (sort === field && direction === 'desc') {
-      setSort('');
-      setDirection('');
+      setSort('id');
+      setDirection('asc');
     } else {
       setDirection(sort === field && direction === 'asc' ? 'desc' : 'asc');
       setSort(field);
