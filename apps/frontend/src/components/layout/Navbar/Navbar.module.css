@@ -10,53 +10,39 @@
   border-radius: 0;
   color: inherit;
   text-decoration: none;
-  transition: background-color 160ms ease-out, color 160ms ease-out;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
 }
 .link:hover {
   background-color: var(--mantine-color-blue-light);
   color: var(--mantine-color-blue-light-color);
 }
-.active {
-  background-color: var(--mantine-color-blue-light-hover);
-  color: var(--mantine-color-blue-light-color);
-  animation: nav-select 240ms ease-out;
-}
+.active,
 .active:hover {
   background-color: var(--mantine-color-blue-light-hover);
   color: var(--mantine-color-blue-light-color);
 }
-.active::before {
-  content: '';
+.pulse {
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--mantine-primary-color-filled);
-  animation: nav-indicator-in 240ms ease-out;
+  inset: 0;
+  background-color: var(--mantine-primary-color-filled);
+  pointer-events: none;
+  animation: nav-select 320ms ease-out;
 }
 @keyframes nav-select {
   from {
-    background-color: var(--mantine-color-blue-light);
+    opacity: 0.3;
   }
   to {
-    background-color: var(--mantine-color-blue-light-hover);
-  }
-}
-@keyframes nav-indicator-in {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .link {
     transition: none;
   }
-  .active,
-  .active::before {
+  .pulse {
     animation: none;
   }
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Drawer } from '@mantine/core';
 import { NavLink } from 'react-router-dom';
 import { canAccessPath, navigation } from '../../../routes/navigation';
@@ -10,6 +11,7 @@ function NavigationLinks({
   onNavigate?: () => void;
   role?: string;
 }) {
+  const [selectionRun, setSelectionRun] = useState(0);
   return (
     <nav aria-label="Основная навигация">
       {navigation
@@ -19,12 +21,27 @@ function NavigationLinks({
             key={item.path}
             to={item.path}
             end
-            onClick={onNavigate}
+            onClick={() => {
+              setSelectionRun((run) => run + 1);
+              onNavigate?.();
+            }}
             className={({ isActive }) =>
               isActive ? `${styles.link} ${styles.active}` : styles.link
             }
           >
-            {item.label}
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span
+                    key={selectionRun}
+                    data-testid="nav-selection-pulse"
+                    aria-hidden="true"
+                    className={styles.pulse}
+                  />
+                )}
+                {item.label}
+              </>
+            )}
           </NavLink>
         ))}
     </nav>
