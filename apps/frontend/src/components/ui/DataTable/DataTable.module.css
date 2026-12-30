@@ -72,7 +72,7 @@
 .scroll tbody tr {
   height: max(
     2rem,
-    calc((100cqh - 2.5rem) / var(--visible-rows, 10) - 1px)
+    calc((100cqh - 2.5rem) / var(--visible-rows, 15))
   );
 }
 .scroll tbody tr[aria-selected='true'] {

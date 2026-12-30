@@ -274,7 +274,7 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       defaultPage.body.items.map((item) => item.name),
       rowsizeNames.slice(0, 10),
     );
-    for (const limit of [10, 25, 50]) {
+    for (const limit of [10, 15, 25, 50]) {
       const result = await request(`/domains?search=rowsize&limit=${limit}`, {
         token,
       });
@@ -282,7 +282,6 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       assert.equal(result.body.items.length, Math.min(limit, 17));
     }
     for (const query of [
-      'limit=15',
       'limit=20',
       'sort=id',
       'sort=unknown',

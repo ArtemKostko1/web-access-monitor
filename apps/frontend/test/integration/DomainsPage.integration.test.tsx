@@ -208,16 +208,16 @@ it('выбирает число доменов в футере и возвращ
     </Provider>,
   );
   const selector = await screen.findByLabelText('На странице');
-  expect(selector).toHaveValue('10');
+  expect(selector).toHaveValue('15');
   expect(
     within(selector)
       .getAllByRole('option')
       .map((option) => (option as HTMLOptionElement).value),
-  ).toEqual(['10', '25', '50']);
-  expect(await screen.findByText('domain9.example')).toBeInTheDocument();
-  expect(screen.queryByText('domain10.example')).not.toBeInTheDocument();
+  ).toEqual(['10', '15', '25', '50']);
+  expect(await screen.findByText('domain14.example')).toBeInTheDocument();
+  expect(screen.queryByText('domain15.example')).not.toBeInTheDocument();
   await vi.waitFor(() => {
-    expect(requests[0]?.searchParams.get('limit')).toBe('10');
+    expect(requests[0]?.searchParams.get('limit')).toBe('15');
     expect(requests[0]?.searchParams.get('sort')).toBe('name');
     expect(requests[0]?.searchParams.get('direction')).toBe('asc');
   });
@@ -287,7 +287,7 @@ it('после удаления последнего домена переход
     },
   );
   const category = { id: 1, name: 'Не определено', isSystem: true };
-  let items = Array.from({ length: 11 }, (_, index) => ({
+  let items = Array.from({ length: 16 }, (_, index) => ({
     id: index + 1,
     name: `domain${index + 1}.com`,
     category,
@@ -297,7 +297,7 @@ it('после удаления последнего домена переход
     vi.fn(async (request: Request) => {
       if (request.url.includes('/categories')) return Response.json([category]);
       if (request.method === 'DELETE') {
-        items = items.filter((item) => item.id !== 11);
+        items = items.filter((item) => item.id !== 16);
         return new Response(null, { status: 204 });
       }
       const url = new URL(request.url);
@@ -323,7 +323,7 @@ it('после удаления последнего домена переход
   );
   expect(await screen.findByText('domain1.com')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: '2' }));
-  expect(await screen.findByText('domain11.com')).toBeVisible();
+  expect(await screen.findByText('domain16.com')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Удалить' }));
   const dialog = await screen.findByRole('dialog', { name: 'Удалить домен?' });
   await userEvent.click(
