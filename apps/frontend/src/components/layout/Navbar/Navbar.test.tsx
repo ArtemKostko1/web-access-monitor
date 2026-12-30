@@ -106,8 +106,14 @@ it('анимирует выделение и смену заливки', () => {
 });
 
 it('оставляет индикатор выделения прозрачным после завершения анимации и без анимаций', () => {
-  expect(declaration(ruleBody('.pulse'), 'opacity')).toBe('0');
-  expect(cssText).not.toMatch(
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.pulse\s*\{[^}]*opacity\s*:/,
+  const pulse = ruleBody('.pulse');
+  expect(declaration(pulse, 'opacity')).toBe('0');
+  expect(declaration(pulse, 'animation')).not.toContain('forwards');
+  expect(declaration(pulse, 'animation-fill-mode') ?? 'none').not.toBe(
+    'forwards',
   );
+
+  const endFrame = cssText.match(/\bto\s*\{([^}]*)\}/);
+  expect(endFrame).not.toBeNull();
+  expect(declaration(endFrame?.[1] ?? '', 'opacity')).toBe('0');
 });
