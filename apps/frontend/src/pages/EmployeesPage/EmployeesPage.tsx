@@ -1,25 +1,17 @@
 import { useState } from 'react';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
-import {
-  ActionIcon,
-  Button,
-  Group,
-  Select,
-  Text,
-  TextInput,
-} from '@mantine/core';
-import {
-  useEmployeesQuery,
-  type Employee,
-  type EmployeeQuery,
-  type Role,
-  type SortBy,
-} from '../../api/employees-api';
+import { Button, Group, Select, Text, TextInput } from '@mantine/core';
+import { useEmployeesQuery } from '../../api/employees-api';
+import type { Employee, EmployeeQuery, SortBy } from '../../types/employee';
+import type { Role } from '../../types/role';
+import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../../constants/pagination';
 import {
   DataTable,
   type TableColumn,
 } from '../../components/ui/DataTable/DataTable';
+import { useTableLoadError } from '../../hooks/useTableLoadError';
+import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 
@@ -34,14 +26,19 @@ export function EmployeesPage({
   const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
-    pageSize: 20,
+    pageSize: DEFAULT_DIRECTORY_PAGE_SIZE,
+    sortBy: 'fullName',
+    order: 'asc',
   });
-  const { data, isLoading, isError } = useEmployeesQuery({
+  const { data, isLoading, isFetching, isError } = useEmployeesQuery({
     params: query,
     accessToken,
   });
+  useTableLoadError(isError, 'Не удалось загрузить список сотрудников');
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
+  useTableLoadError(departments.isError, 'Не удалось загрузить подразделения');
+  useTableLoadError(roles.isError, 'Не удалось загрузить роли');
   const change = (patch: Partial<EmployeeQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   const sort = (field: SortBy) =>
@@ -86,7 +83,11 @@ export function EmployeesPage({
           accessToken={accessToken}
           onClose={() => setRegistering(false)}
           onSuccess={(username) => {
-            setQuery({ page: 1, pageSize: 20, usernameExact: username });
+            setQuery((current) => ({
+              page: 1,
+              pageSize: current.pageSize,
+              usernameExact: username,
+            }));
             setRegistering(false);
             setCreated(true);
           }}
@@ -94,7 +95,10 @@ export function EmployeesPage({
       )}
       <DataTable
         title="Сотрудники"
+        visibleRows={query.pageSize}
+        scrollResetKey={`${query.page}:${query.pageSize}`}
         columns={columns}
+        showEmptyState={data !== undefined && !isFetching && !isError}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
         headerAction={
@@ -147,11 +151,6 @@ export function EmployeesPage({
                 onChange={(v) =>
                   change({ departmentId: v === null ? undefined : Number(v) })
                 }
-                error={
-                  departments.isError
-                    ? 'Не удалось загрузить подразделения'
-                    : undefined
-                }
               />
               {departments.isError && (
                 <Button
@@ -169,7 +168,6 @@ export function EmployeesPage({
                   label: title,
                 }))}
                 disabled={roles.isLoading || roles.isError}
-                error={roles.isError ? 'Не удалось загрузить роли' : undefined}
                 value={query.role ?? null}
                 onChange={(v) =>
                   change({ role: (v as Role | null) ?? undefined })
@@ -196,53 +194,17 @@ export function EmployeesPage({
               />
             </Group>
             {isLoading && <Text>Загрузка…</Text>}
-            {isError && (
-              <Text role="alert">Не удалось загрузить список сотрудников</Text>
-            )}
           </>
         }
         footer={
-          <Group justify="flex-end">
-            <ActionIcon
-              aria-label="Назад"
-              variant="default"
-              disabled={query.page <= 1}
-              onClick={() => setQuery((q) => ({ ...q, page: q.page - 1 }))}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </ActionIcon>
-            <Text>
-              Страница {query.page} из {pages}. Всего: {data?.total ?? 0}
-            </Text>
-            <ActionIcon
-              aria-label="Вперёд"
-              variant="default"
-              disabled={query.page >= pages}
-              onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </ActionIcon>
-          </Group>
+          <TablePagination
+            total={data?.total ?? 0}
+            pages={pages}
+            page={query.page}
+            onChange={(page) => setQuery((q) => ({ ...q, page }))}
+            pageSize={query.pageSize}
+            onPageSizeChange={(pageSize) => change({ pageSize })}
+          />
         }
       />
     </div>

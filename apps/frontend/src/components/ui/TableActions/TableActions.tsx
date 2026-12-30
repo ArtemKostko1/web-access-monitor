@@ -1,0 +1,49 @@
+import { ActionIcon, Group } from '@mantine/core';
+
+/** Renders edit and/or delete action buttons for a table row; each button is shown only when its handler prop is provided. */
+export function TableActions({
+  onEdit,
+  onDelete,
+}: {
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <Group gap={4} justify="center" wrap="nowrap">
+      {onEdit && (
+        <ActionIcon
+          variant="subtle"
+          aria-label="Изменить"
+          title="Изменить"
+          onClick={onEdit}
+        >
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+          </svg>
+        </ActionIcon>
+      )}
+      {onDelete && (
+        <ActionIcon
+          variant="subtle"
+          color="red"
+          aria-label="Удалить"
+          title="Удалить"
+          onClick={onDelete}
+        >
+          ×
+        </ActionIcon>
+      )}
+    </Group>
+  );
+}

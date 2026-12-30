@@ -129,13 +129,8 @@ it('передаёт пагинацию, сортировку и фильтры 
   );
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup();
-  const previous = screen.getByRole('button', { name: 'Назад' });
-  const next = await screen.findByRole('button', { name: 'Вперёд' });
-  expect(previous.querySelector('svg')).toBeInTheDocument();
-  expect(next.querySelector('svg')).toBeInTheDocument();
-  expect(previous).toHaveTextContent('');
-  expect(next).toHaveTextContent('');
-  await user.click(next);
+  const pageTwo = await screen.findByRole('button', { name: '2' });
+  await user.click(pageTwo);
   await vi.waitFor(() =>
     expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
   );
@@ -293,4 +288,120 @@ it('сохраняет страницу и фильтры при обновле�
     }),
   );
   await screen.findByRole('heading', { name: 'Нет доступных разделов' });
+});
+it('пустая таблица сотрудников не сообщает об ошибке загрузки', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (request: Request) =>
+        new Response(
+          JSON.stringify(
+            new URL(request.url).pathname.endsWith('/users')
+              ? { items: [], total: 0, page: 1, pageSize: 20 }
+              : [],
+          ),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await vi.waitFor(() =>
+    expect(
+      Object.values(store.getState().api.queries).filter(
+        (entry) => entry?.status === 'fulfilled',
+      ),
+    ).toHaveLength(3),
+  );
+  expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+it('выбирает число сотрудников в футере и отправляет размер с первой страницей', async () => {
+  const requests: URL[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      if (
+        url.pathname.endsWith('/departments') ||
+        url.pathname.endsWith('/roles')
+      )
+        return Response.json([]);
+      requests.push(url);
+      return Response.json({
+        items: [],
+        total: 100,
+        page: Number(url.searchParams.get('page')),
+        pageSize: Number(url.searchParams.get('pageSize')),
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '2' }));
+  await vi.waitFor(() =>
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
+  );
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  expect(selector).toHaveValue('15');
+  const scroll = screen.getByRole('table').parentElement!;
+  scroll.scrollTop = 100;
+  await user.selectOptions(selector, '25');
+  expect(scroll.scrollTop).toBe(0);
+  await vi.waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get('pageSize')).toBe('25');
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
+  });
+});
+
+it('пустая таблица не выводит ошибки справочников рядом с фильтрами', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      new URL(request.url).pathname.endsWith('/users')
+        ? Response.json({ items: [], total: 0, page: 1, pageSize: 15 })
+        : new Response(null, { status: 503 }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
+  expect(
+    await screen.findByText('Повторить загрузку подразделений'),
+  ).toBeVisible();
+  expect(screen.queryAllByText(/Не удалось загрузить/)).toHaveLength(0);
 });

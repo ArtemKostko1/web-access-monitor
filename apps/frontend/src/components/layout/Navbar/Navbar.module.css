@@ -1,19 +1,67 @@
 .desktop {
   grid-area: nav;
   border-right: 1px solid var(--mantine-color-gray-3);
-  padding: 1rem;
+  padding: 0;
 }
 .link {
+  position: relative;
   display: block;
-  padding: 0.65rem 0.75rem;
-  border-radius: var(--mantine-radius-sm);
+  padding: 0.75rem 1rem;
+  border-radius: 0;
   color: inherit;
   text-decoration: none;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
 }
-.link:hover,
-.active {
-  background: var(--mantine-color-blue-light);
+.link:hover {
+  background-color: var(--mantine-color-blue-light);
   color: var(--mantine-color-blue-light-color);
+}
+.active,
+.active:hover {
+  background-color: var(--mantine-color-blue-light-hover);
+  color: var(--mantine-color-blue-light-color);
+}
+.pulse {
+  position: absolute;
+  inset: 0;
+  background-color: var(--mantine-primary-color-filled);
+  opacity: 0;
+  pointer-events: none;
+  animation: nav-select 320ms ease-out;
+}
+@keyframes nav-select {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--mantine-color-blue-9);
+  transform-origin: center;
+  pointer-events: none;
+  animation: nav-indicator 260ms ease-out;
+}
+@keyframes nav-indicator {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
 }
 @media (max-width: 767px) {
   .desktop {

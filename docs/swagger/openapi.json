@@ -689,6 +689,9 @@
           },
           "403": {
             "description": ""
+          },
+          "409": {
+            "description": "Подразделение с таким названием уже существует"
           }
         },
         "security": [
@@ -750,6 +753,9 @@
           },
           "404": {
             "description": ""
+          },
+          "409": {
+            "description": "Подразделение с таким названием уже существует"
           }
         },
         "security": [
@@ -763,7 +769,7 @@
         ]
       },
       "delete": {
-        "description": "Требуется роль ADMIN.",
+        "description": "Требуется роль ADMIN. Удаление пустого подразделения выполняется отдельной транзакцией без перевода сотрудников. Если в подразделении остались сотрудники, возвращается конфликт.",
         "operationId": "DepartmentsController_delete",
         "parameters": [
           {
@@ -794,7 +800,7 @@
             "description": ""
           },
           "409": {
-            "description": "В подразделении есть сотрудники"
+            "description": "В подразделении остались сотрудники или состав изменился"
           }
         },
         "security": [
@@ -802,9 +808,621 @@
             "access-token": []
           }
         ],
-        "summary": "Мягко удалить подразделение без сотрудников",
+        "summary": "Удалить пустое подразделение",
         "tags": [
           "Подразделения"
+        ]
+      }
+    },
+    "/api/departments/{id}/employees": {
+      "get": {
+        "description": "Требуется роль ADMIN.",
+        "operationId": "DepartmentsController_employees",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentEmployeeDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Получить действующих сотрудников подразделения",
+        "tags": [
+          "Подразделения"
+        ]
+      }
+    },
+    "/api/departments/transfers/history": {
+      "get": {
+        "description": "Требуется роль ADMIN. Включает записи удалённых сотрудников и подразделений.",
+        "operationId": "DepartmentsController_transferHistory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentTransferHistoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Получить историю переводов сотрудников",
+        "tags": [
+          "Подразделения"
+        ]
+      }
+    },
+    "/api/departments/{id}/transfers": {
+      "post": {
+        "description": "Требуется роль ADMIN. Переводы сохраняются сразу.",
+        "operationId": "DepartmentsController_transfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferDepartmentEmployeesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Состав или целевое подразделение изменились"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Перевести сотрудников в другое подразделение",
+        "tags": [
+          "Подразделения"
+        ]
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "description": "Требуется роль ADMIN или ANALYST.",
+        "operationId": "CategoriesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Получить действующие категории",
+        "tags": [
+          "Категории ресурсов"
+        ]
+      },
+      "post": {
+        "description": "Требуется роль ADMIN.",
+        "operationId": "CategoriesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": "Категория с таким названием уже существует"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Создать категорию",
+        "tags": [
+          "Категории ресурсов"
+        ]
+      }
+    },
+    "/api/categories/{id}": {
+      "patch": {
+        "description": "Требуется роль ADMIN. Системную категорию переименовать нельзя.",
+        "operationId": "CategoriesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Дубликат названия или системная категория"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Переименовать категорию",
+        "tags": [
+          "Категории ресурсов"
+        ]
+      },
+      "delete": {
+        "description": "Требуется ADMIN. Без замены используется системная категория.",
+        "operationId": "CategoriesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Недопустимая категория замены"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Системную категорию удалить нельзя"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Удалить категорию с переназначением доменов",
+        "tags": [
+          "Категории ресурсов"
+        ]
+      }
+    },
+    "/api/domains": {
+      "get": {
+        "description": "Требуется ADMIN или ANALYST.",
+        "operationId": "DomainsController_list",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "name",
+              "type": "string",
+              "enum": [
+                "name",
+                "category"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                10,
+                15,
+                25,
+                50
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Получить домены",
+        "tags": [
+          "Домены"
+        ]
+      },
+      "post": {
+        "description": "Требуется ADMIN.",
+        "operationId": "DomainsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDomainDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": "Домен уже существует; сообщение содержит категорию"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Создать домен",
+        "tags": [
+          "Домены"
+        ]
+      }
+    },
+    "/api/domains/{id}": {
+      "patch": {
+        "description": "Требуется ADMIN.",
+        "operationId": "DomainsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDomainDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Изменить домен",
+        "tags": [
+          "Домены"
+        ]
+      },
+      "delete": {
+        "description": "Требуется ADMIN. Удаление мягкое.",
+        "operationId": "DomainsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Удалить домен",
+        "tags": [
+          "Домены"
         ]
       }
     }
@@ -1098,6 +1716,205 @@
             "type": "string",
             "example": "Отдел маркетинга",
             "description": "Непустое название в одну строку"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DepartmentEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "roleTitle": {
+            "type": "string"
+          },
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "username",
+          "roleTitle",
+          "blocked"
+        ]
+      },
+      "TransferPersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "username"
+        ]
+      },
+      "DepartmentTransferHistoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "employee": {
+            "$ref": "#/components/schemas/TransferPersonDto"
+          },
+          "fromDepartment": {
+            "$ref": "#/components/schemas/DepartmentDto"
+          },
+          "toDepartment": {
+            "$ref": "#/components/schemas/DepartmentDto"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/TransferPersonDto"
+          },
+          "transferredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "employee",
+          "fromDepartment",
+          "toDepartment",
+          "actor",
+          "transferredAt"
+        ]
+      },
+      "TransferDepartmentEmployeesDto": {
+        "type": "object",
+        "properties": {
+          "employeeIds": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "departmentId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "employeeIds",
+          "departmentId"
+        ]
+      },
+      "CategoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "isSystem": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isSystem"
+        ]
+      },
+      "CategoryNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Новости",
+            "description": "Непустое название в одну строку"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DeleteCategoryDto": {
+        "type": "object",
+        "properties": {
+          "replacementCategoryId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "При отсутствии используется системная категория"
+          }
+        }
+      },
+      "DomainDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category"
+        ]
+      },
+      "DomainListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DomainDto"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "SaveDomainDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Домен или URL HTTP/HTTPS"
+          },
+          "categoryId": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [

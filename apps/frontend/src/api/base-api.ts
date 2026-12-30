@@ -1,5 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { API_BASE_URL } from '../config/api';
+import { isNetworkError } from './api-error';
 
 const query = fetchBaseQuery({
   baseUrl: API_BASE_URL,
@@ -12,22 +13,27 @@ const query = fetchBaseQuery({
 
 export const SERVER_UNAVAILABLE = 'app:server-unavailable';
 
+export interface BaseEndpointExtraOptions {
+  skipServerUnavailableEvent?: boolean;
+}
+
 export const baseApi = createApi({
   reducerPath: 'api',
-  baseQuery: async (args, api, options) => {
-    const result = await query(args, api, options);
+  baseQuery: async (
+    args,
+    api,
+    extraOptions: BaseEndpointExtraOptions & Parameters<typeof query>[2],
+  ) => {
+    const { skipServerUnavailableEvent, ...baseOptions } = extraOptions ?? {};
+    const result = await query(args, api, baseOptions);
     if (
-      api.endpoint !== 'login' &&
-      api.endpoint !== 'createEmployee' &&
-      api.endpoint !== 'departments' &&
-      api.endpoint !== 'roles' &&
+      !skipServerUnavailableEvent &&
       result.error &&
-      (result.error.status === 'FETCH_ERROR' ||
-        result.error.status === 'TIMEOUT_ERROR')
+      isNetworkError(result.error)
     )
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;
   },
-  tagTypes: ['Employees'],
+  tagTypes: ['Employees', 'Departments', 'Categories', 'Domains'],
   endpoints: () => ({}),
 });

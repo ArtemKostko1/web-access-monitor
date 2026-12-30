@@ -25,17 +25,59 @@
   overflow: auto;
 }
 .scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
+  container-type: size;
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--mantine-color-dimmed, #6b7280);
+  pointer-events: none;
+}
+.emptyIcon {
+  width: 5rem;
+  height: 5rem;
 }
 .scroll table {
   width: 100%;
   border-collapse: collapse;
 }
+.scroll table.withActions {
+  table-layout: fixed;
+  min-width: 800px;
+}
+.scroll table.withActions th:last-child,
+.scroll table.withActions td:last-child {
+  box-sizing: border-box;
+  width: 10%;
+  padding-inline: 0.25rem;
+  text-align: center;
+}
+.scroll table.withActions td:not(:last-child) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scroll thead {
+  height: 2.5rem;
+}
+/* Distribute remaining height over the visible-rows budget, clamped to a readable row height. */
+.scroll tbody tr {
+  height: max(2rem, calc((100cqh - 2.5rem) / var(--visible-rows, 15 - 1px)));
+}
+.scroll tbody tr[aria-selected='true'] {
+  background-color: var(--mantine-color-blue-1, #dbeafe);
+}
 .scroll th,
 .scroll td {
-  padding: 0.75rem;
+  padding: 0.25rem 0.75rem;
   text-align: left;
   border-bottom: 1px solid #ddd;
   white-space: nowrap;
@@ -47,6 +89,7 @@
   z-index: 1;
 }
 .scroll th button {
+  padding: 0;
   border: 0;
   background: transparent;
   font: inherit;

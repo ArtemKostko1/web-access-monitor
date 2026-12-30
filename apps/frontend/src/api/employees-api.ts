@@ -1,42 +1,11 @@
 import { baseApi } from './base-api';
-export type Role = 'ADMIN' | 'ANALYST' | 'EMPLOYEE';
-export type SortBy =
-  'fullName' | 'username' | 'department' | 'role' | 'createdAt';
-export interface Employee {
-  id: number;
-  fullName: string;
-  username: string;
-  departmentId: number;
-  department: string;
-  role: Role;
-  roleTitle: string;
-  blocked: boolean;
-  createdAt: string;
-}
-export interface EmployeeQuery {
-  page: number;
-  pageSize: number;
-  fullName?: string;
-  username?: string;
-  usernameExact?: string;
-  departmentId?: number;
-  role?: Role;
-  blocked?: boolean;
-  sortBy?: SortBy;
-  order?: 'asc' | 'desc';
-}
-export interface EmployeesPageResult {
-  items: Employee[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-export interface CreateEmployee {
-  fullName: string;
-  username: string;
-  departmentId: number;
-  role: Role;
-}
+import type { Role } from '../types/role';
+import type {
+  CreateEmployee,
+  EmployeeQuery,
+  EmployeesPageResult,
+} from '../types/employee';
+
 const employeesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     employees: builder.query<
@@ -60,6 +29,7 @@ const employeesApi = baseApi.injectEndpoints({
       },
       CreateEmployee & { accessToken: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, ...body }) => ({
         url: 'users',
         method: 'POST',

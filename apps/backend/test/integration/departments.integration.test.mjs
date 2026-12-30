@@ -1,4 +1,4 @@
-import 'reflect-metadata';
+﻿import 'reflect-metadata';
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -148,6 +148,60 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     } finally {
       if (started) docker(['rm', '-f', container], { stdio: 'pipe' });
     }
+  });
+
+  it('enforces active department names case-insensitively under concurrent requests', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/departments', { method: 'POST', token, body: { name } });
+    const results = await Promise.all([
+      create('  Уникальный Отдел  '),
+      create('уникальный отдел'),
+    ]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const created = results.find((result) => result.status === 201);
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: "INSERT INTO departments (name) VALUES (E'\\tLegacy Name\\t');",
+        stdio: 'pipe',
+      },
+    );
+    assert.equal((await create('legacy name')).status, 409);
+    const other = await create('Другой уникальный отдел');
+    assert.equal(
+      (
+        await request(`/departments/${other.body.id}`, {
+          method: 'PATCH',
+          token,
+          body: { name: ' уникальный отдел ' },
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/departments/${created.body.id}`, {
+          method: 'DELETE',
+          token,
+        })
+      ).status,
+      204,
+    );
+    const reused = await create('уникальный отдел');
+    assert.equal(reused.status, 201);
+    assert.notEqual(reused.body.id, created.body.id);
   });
 
   it('creates, renames and deletes departments through the API', async () => {
@@ -358,6 +412,42 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
       ).status,
       403,
     );
+    for (const restrictedToken of [analyst, employee]) {
+      assert.equal(
+        (await request('/departments/1/employees', { token: restrictedToken }))
+          .status,
+        403,
+      );
+      assert.equal(
+        (
+          await request('/departments/1', {
+            method: 'DELETE',
+            token: restrictedToken,
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request('/departments', {
+            method: 'POST',
+            token: restrictedToken,
+            body: { name: 'Недопустимый отдел' },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request('/departments/1', {
+            method: 'PATCH',
+            token: restrictedToken,
+            body: { name: 'Недопустимое название' },
+          })
+        ).status,
+        403,
+      );
+    }
     const roles = await request('/roles', { token: analyst });
     assert.equal(roles.status, 200);
     assert.deepEqual(
@@ -373,5 +463,513 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     assert.equal((await request('/users', { token: analyst })).status, 200);
     assert.equal((await request('/users', { token: employee })).status, 403);
     assert.equal((await request('/users')).status, 401);
+  });
+  it('rejects deletion of non-empty departments and keeps transfers separate and durable', async () => {
+    const token = (await login()).body.accessToken;
+    const sql = (statement) =>
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        { input: statement },
+      );
+    const createDepartment = async (name) =>
+      (
+        await request('/departments', {
+          method: 'POST',
+          token,
+          body: { name },
+        })
+      ).body;
+    const createEmployee = async (fullName, username, departmentId) =>
+      (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: { fullName, username, role: 'EMPLOYEE', departmentId },
+        })
+      ).body;
+    const source = await createDepartment('Переводы источник');
+    const target = await createDepartment('Переводы цель');
+    const employee = await createEmployee(
+      'Переводимый сотрудник',
+      'transfer-test',
+      source.id,
+    );
+    const blocked = await createEmployee(
+      'Заблокированный сотрудник',
+      'blocked-transfer',
+      source.id,
+    );
+    sql(
+      `UPDATE "User" SET blocked = true WHERE id = ${blocked.id}; INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt", "deletedAt") SELECT 'Удалённый', 'old-transfer', 'hash', id, ${source.id}, now(), now() FROM "Role" WHERE code = 'EMPLOYEE'`,
+    );
+    const employees = await request(`/departments/${source.id}/employees`, {
+      token,
+    });
+    assert.equal(employees.status, 200);
+    assert.deepEqual(
+      employees.body.map((item) => item.id).sort((a, b) => a - b),
+      [employee.id, blocked.id].sort((a, b) => a - b),
+    );
+
+    for (const body of [
+      undefined,
+      { transfers: [{ employeeId: employee.id, departmentId: target.id }] },
+    ]) {
+      assert.equal(
+        (
+          await request(`/departments/${source.id}`, {
+            method: 'DELETE',
+            token,
+            ...(body ? { body } : {}),
+          })
+        ).status,
+        409,
+      );
+    }
+    assert.deepEqual(
+      (
+        await request(`/departments/${source.id}/employees`, { token })
+      ).body.map((item) => item.id),
+      [employee.id, blocked.id],
+    );
+    assert.ok(
+      (await request('/departments', { token })).body.some(
+        (item) => item.id === source.id,
+      ),
+    );
+    assert.equal(
+      docker([
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+        '-At',
+        '-c',
+        `SELECT count(*) FROM "DepartmentTransfer" WHERE "employeeId" IN (${employee.id}, ${blocked.id})`,
+      ]).trim(),
+      '0',
+    );
+
+    assert.equal(
+      (
+        await request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
+          token,
+          body: { employeeIds: [employee.id], departmentId: target.id },
+        })
+      ).status,
+      204,
+    );
+    assert.equal(
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      409,
+    );
+
+    sql(
+      `CREATE FUNCTION reject_department_soft_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."deletedAt" IS NOT NULL AND OLD."deletedAt" IS NULL THEN RAISE EXCEPTION 'reject department delete'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_department_soft_delete BEFORE UPDATE ON departments FOR EACH ROW WHEN (NEW.id = ${source.id}) EXECUTE FUNCTION reject_department_soft_delete();`,
+    );
+    try {
+      assert.equal(
+        (
+          await request(`/departments/${source.id}/transfers`, {
+            method: 'POST',
+            token,
+            body: { employeeIds: [blocked.id], departmentId: target.id },
+          })
+        ).status,
+        204,
+      );
+      assert.equal(
+        (
+          await request(`/departments/${source.id}`, {
+            method: 'DELETE',
+            token,
+          })
+        ).status,
+        500,
+      );
+      assert.ok(
+        (await request('/departments', { token })).body.some(
+          (item) => item.id === source.id,
+        ),
+      );
+      for (const username of ['transfer-test', 'blocked-transfer']) {
+        assert.equal(
+          (await request(`/users?usernameExact=${username}`, { token })).body
+            .items[0].departmentId,
+          target.id,
+        );
+      }
+    } finally {
+      sql(
+        'DROP TRIGGER reject_department_soft_delete ON departments; DROP FUNCTION reject_department_soft_delete();',
+      );
+    }
+
+    assert.equal(
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    const history = await request('/departments/transfers/history', { token });
+    const entries = history.body.filter((item) =>
+      [employee.id, blocked.id].includes(item.employee.id),
+    );
+    assert.equal(entries.length, 2);
+    assert.ok(
+      entries.every(
+        (entry) =>
+          entry.fromDepartment.id === source.id &&
+          entry.toDepartment.id === target.id,
+      ),
+    );
+    assert.equal(
+      docker([
+        'exec',
+        container,
+        'psql',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+        '-At',
+        '-c',
+        `SELECT "departmentId" FROM "User" WHERE username = 'old-transfer'`,
+      ]).trim(),
+      String(source.id),
+    );
+    assert.equal(
+      (await request('/departments/2147483648', { method: 'DELETE', token }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await request('/departments/abc/employees', { token })).status,
+      400,
+    );
+  });
+  it('immediately transfers selected employees and records their history', async () => {
+    const token = (await login()).body.accessToken;
+    const source = (
+      await request('/departments', {
+        method: 'POST',
+        token,
+        body: { name: 'Немедленный перевод' },
+      })
+    ).body;
+    const target = (
+      await request('/departments', {
+        method: 'POST',
+        token,
+        body: { name: 'Новое подразделение' },
+      })
+    ).body;
+    const employee = (
+      await request('/users', {
+        method: 'POST',
+        token,
+        body: {
+          fullName: 'Новый перевод',
+          username: 'immediate-transfer',
+          role: 'EMPLOYEE',
+          departmentId: source.id,
+        },
+      })
+    ).body;
+    const path = `/departments/${source.id}/transfers`;
+    const send = (body, currentToken = token) =>
+      request(path, { method: 'POST', token: currentToken, body });
+    assert.equal(
+      (
+        await send({
+          employeeIds: [employee.id, employee.id],
+          departmentId: target.id,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: source.id }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await send(
+          { employeeIds: [employee.id], departmentId: target.id },
+          (await login('alpha')).body.accessToken,
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: target.id }))
+        .status,
+      204,
+    );
+    assert.equal(
+      (await request('/users?usernameExact=immediate-transfer', { token })).body
+        .items[0].departmentId,
+      target.id,
+    );
+    assert.deepEqual(
+      (await request(`/departments/${source.id}/employees`, { token })).body,
+      [],
+    );
+    const history = docker([
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'auth_test',
+      '-At',
+      '-c',
+      `SELECT "fromDepartmentId", "toDepartmentId", "actorId" FROM "DepartmentTransfer" WHERE "employeeId" = ${employee.id}`,
+    ]).trim();
+    assert.equal(history, `${source.id}|${target.id}|1`);
+    assert.equal(
+      (await send({ employeeIds: [employee.id], departmentId: target.id }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    const historyResponse = await request('/departments/transfers/history', {
+      token,
+    });
+    assert.equal(historyResponse.status, 200);
+    const entry = historyResponse.body.find(
+      (item) => item.employee.id === employee.id,
+    );
+    assert.deepEqual(entry.employee, {
+      id: employee.id,
+      fullName: 'Новый перевод',
+      username: 'immediate-transfer',
+    });
+    assert.deepEqual(entry.fromDepartment, source);
+    assert.deepEqual(entry.toDepartment, target);
+    assert.equal(entry.actor.username, 'admin');
+    assert.ok(!Number.isNaN(Date.parse(entry.transferredAt)));
+    assert.equal((await request('/departments/transfers/history')).status, 401);
+    assert.equal(
+      (
+        await request('/departments/transfers/history', {
+          token: (await login('alpha')).body.accessToken,
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await request('/departments/transfers/history', {
+          token: (await login('worker')).body.accessToken,
+        })
+      ).status,
+      403,
+    );
+  });
+  it('does not strand an employee when creation races department deletion', async () => {
+    const token = (await login()).body.accessToken;
+    const source = (
+      await request('/departments', {
+        method: 'POST',
+        token,
+        body: { name: 'Параллельное удаление' },
+      })
+    ).body;
+    const [deletion, creation] = await Promise.all([
+      request(`/departments/${source.id}`, {
+        method: 'DELETE',
+        token,
+      }),
+      request('/users', {
+        method: 'POST',
+        token,
+        body: {
+          fullName: 'Новый сотрудник',
+          username: 'concurrent-user',
+          role: 'EMPLOYEE',
+          departmentId: source.id,
+        },
+      }),
+    ]);
+    assert.ok(
+      (deletion.status === 204 && creation.status === 400) ||
+        (deletion.status === 409 && creation.status === 201),
+      `delete=${deletion.status}, create=${creation.status}`,
+    );
+    const listed = (await request('/departments', { token })).body.some(
+      (item) => item.id === source.id,
+    );
+    assert.equal(listed, creation.status === 201);
+  });
+  it('returns 409 instead of 500 when transfers of the same employee race', async () => {
+    const token = (await login()).body.accessToken;
+    const makeDepartment = async (name) =>
+      (
+        await request('/departments', {
+          method: 'POST',
+          token,
+          body: { name },
+        })
+      ).body;
+    const source = await makeDepartment('Источник гонки переводов');
+    const targetA = await makeDepartment('Цель гонки А');
+    const targetB = await makeDepartment('Цель гонки Б');
+    const rounds = 8;
+    for (let index = 0; index < rounds; index++) {
+      const employee = (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: {
+            fullName: `Гонка ${index}`,
+            username: `transfer-race-${index}`,
+            role: 'EMPLOYEE',
+            departmentId: source.id,
+          },
+        })
+      ).body;
+      const results = await Promise.all([
+        request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
+          token,
+          body: { employeeIds: [employee.id], departmentId: targetA.id },
+        }),
+        request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
+          token,
+          body: { employeeIds: [employee.id], departmentId: targetB.id },
+        }),
+      ]);
+      assert.deepEqual(
+        results.map((result) => result.status).sort(),
+        [204, 409],
+        JSON.stringify(results.map((result) => result.body)),
+      );
+    }
+  });
+
+  it('creates and renames resource categories with normalized unique names', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/categories', { method: 'POST', token, body: { name } });
+    const created = await create('  News  ');
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, 'News');
+    assert.equal((await create('news')).status, 409);
+    const renamed = await request(`/categories/${created.body.id}`, {
+      method: 'PATCH',
+      token,
+      body: { name: ' Media ' },
+    });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.body.id, created.body.id);
+    assert.equal(renamed.body.name, 'Media');
+  });
+
+  it('protects the system category and enforces category access', async () => {
+    const token = (await login()).body.accessToken;
+    const list = await request('/categories', { token });
+    const system = list.body.find((item) => item.isSystem);
+    assert.equal(
+      system.name,
+      '\u041d\u0435 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0435\u043d\u043e',
+    );
+    assert.equal(
+      (
+        await request(`/categories/${system.id}`, {
+          method: 'PATCH',
+          token,
+          body: { name: 'Changed' },
+        })
+      ).status,
+      409,
+    );
+    assert.notEqual(
+      (await request(`/categories/${system.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    assert.equal((await request('/categories')).status, 401);
+    for (const role of ['ANALYST', 'EMPLOYEE']) {
+      const passwordHash = hashSync('password123', 4);
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        {
+          input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT '${role}', 'category-${role}', '${passwordHash}', id, 1, now() FROM "Role" WHERE code = '${role}'`,
+          stdio: 'pipe',
+        },
+      );
+      const restricted = (await login(`category-${role}`)).body.accessToken;
+      assert.equal(
+        (await request('/categories', { token: restricted })).status,
+        role === 'ANALYST' ? 200 : 403,
+      );
+      assert.equal(
+        (
+          await request('/categories', {
+            method: 'POST',
+            token: restricted,
+            body: { name: 'Denied' },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`/categories/${system.id}`, {
+            method: 'PATCH',
+            token: restricted,
+            body: { name: 'Denied' },
+          })
+        ).status,
+        403,
+      );
+    }
+  });
+  it('rejects concurrent duplicate category names and invalid input', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/categories', { method: 'POST', token, body: { name } });
+    assert.deepEqual(
+      (await Promise.all([create('Concurrent'), create(' concurrent ')]))
+        .map((r) => r.status)
+        .sort(),
+      [201, 409],
+    );
+    assert.equal((await create('   ')).status, 400);
+    assert.equal((await create('first\nsecond')).status, 400);
   });
 });

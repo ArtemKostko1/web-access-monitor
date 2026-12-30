@@ -1,3 +1,4 @@
+import { DomainsPage } from '../pages/DomainsPage/DomainsPage';
 import { useState } from 'react';
 import { sessionId } from '../utils/session-coordination';
 import { skipToken } from '@reduxjs/toolkit/query';
@@ -10,8 +11,12 @@ import { ServerErrorPage } from '../pages/ServerErrorPage/ServerErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage/NotFoundPage';
 import { RequireAuth } from './guards/RequireAuth';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage/ChangePasswordPage';
+import { CategoriesPage } from '../pages/CategoriesPage/CategoriesPage';
+import { DepartmentsPage } from '../pages/DepartmentsPage/DepartmentsPage';
 import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage';
 import { paths } from './paths';
+import { canAccessPath, canViewDirectories } from './navigation';
+import type { Role } from '../types/role';
 
 interface AppRouterProps {
   checking: boolean;
@@ -51,7 +56,7 @@ export function AppRouter({
   const identity = accessToken ? sessionId(accessToken) || accessToken : null;
   const [lastAccount, setLastAccount] = useState<{
     identity: string;
-    role: string;
+    role: Role;
   } | null>(null);
   const role =
     account.currentData?.role ??
@@ -66,7 +71,7 @@ export function AppRouter({
   ) {
     setLastAccount({ identity, role: account.currentData.role });
   }
-  const showEmployees = role === 'ADMIN' || role === 'ANALYST';
+  const showDirectories = canViewDirectories(role);
   const roleStatus =
     !role && (account.isLoading || account.isFetching) ? (
       <Center>
@@ -122,7 +127,7 @@ export function AppRouter({
               onLogout={onLogout}
               loggingOut={loggingOut}
               showNavigation={!mustChangePassword}
-              showEmployees={showEmployees}
+              role={role}
             />
           }
         >
@@ -143,7 +148,7 @@ export function AppRouter({
             index
             element={
               roleStatus ??
-              (showEmployees ? (
+              (showDirectories ? (
                 <Navigate to={paths.employees} replace />
               ) : (
                 <Text component="h1">Нет доступных разделов</Text>
@@ -151,10 +156,43 @@ export function AppRouter({
             }
           />
           <Route
+            path={paths.departments}
+            element={
+              roleStatus ??
+              (canAccessPath(paths.departments, role) && accessToken ? (
+                <DepartmentsPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
+          <Route
+            path={paths.categories}
+            element={
+              roleStatus ??
+              (canAccessPath(paths.categories, role) && accessToken ? (
+                <CategoriesPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
+          <Route
+            path={paths.domains}
+            element={
+              roleStatus ??
+              (canAccessPath(paths.domains, role) && accessToken ? (
+                <DomainsPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
+          <Route
             path={paths.employees}
             element={
               roleStatus ??
-              (showEmployees && accessToken ? (
+              (canAccessPath(paths.employees, role) && accessToken ? (
                 <EmployeesPage accessToken={accessToken} role={role} />
               ) : (
                 <Navigate to={paths.root} replace />

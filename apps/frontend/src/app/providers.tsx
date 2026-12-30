@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import { Provider } from 'react-redux';
 import type { ReactNode } from 'react';
 import { theme } from '../config/theme';
@@ -7,7 +8,10 @@ import { store } from '../store/store';
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <Provider store={store}>
-      <MantineProvider theme={theme}>{children}</MantineProvider>
+      <MantineProvider theme={theme}>
+        <Notifications />
+        {children}
+      </MantineProvider>
     </Provider>
   );
 }

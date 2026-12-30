@@ -17,4 +17,5 @@ coverage/
 !.env.example
 
 # Локальные спецификации и задачи
+/docs/specs/
 /docs/tickets/

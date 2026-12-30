@@ -26,6 +26,9 @@ model Department {
   deletedAt DateTime?
   users User[]
 
+  outgoingTransfers DepartmentTransfer[] @relation("TransferFrom")
+  incomingTransfers DepartmentTransfer[] @relation("TransferTo")
+
   @@map("departments")
 }
 
@@ -41,6 +44,8 @@ model User {
   roleId             Int
   role               Role             @relation(fields: [roleId], references: [id])
   blocked            Boolean          @default(false)
+  transfers          DepartmentTransfer[] @relation("TransferEmployee")
+  performedTransfers DepartmentTransfer[] @relation("TransferActor")
   refreshSessions    RefreshSession[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -57,4 +62,39 @@ model RefreshSession {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model DepartmentTransfer {
+  id Int @id @default(autoincrement())
+  employeeId Int
+  employee User @relation("TransferEmployee", fields: [employeeId], references: [id])
+  fromDepartmentId Int
+  fromDepartment Department @relation("TransferFrom", fields: [fromDepartmentId], references: [id])
+  toDepartmentId Int
+  toDepartment Department @relation("TransferTo", fields: [toDepartmentId], references: [id])
+  actorId Int
+  actor User @relation("TransferActor", fields: [actorId], references: [id])
+  transferredAt DateTime @default(now())
+}
+
+model ResourceCategory {
+  id Int @id @default(autoincrement())
+  name String
+  isSystem Boolean @default(false)
+  deletedAt DateTime?
+
+  domains ResourceDomain[]
+
+  @@map("resource_categories")
+}
+
+model ResourceDomain {
+  id Int @id @default(autoincrement())
+  name String
+  displayName String
+  categoryId Int
+  category ResourceCategory @relation(fields: [categoryId], references: [id])
+  deletedAt DateTime?
+
+  @@map("resource_domains")
 }

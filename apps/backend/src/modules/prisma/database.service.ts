@@ -3,6 +3,20 @@ import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { databaseUrl } from '../../common/config/environment.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
+import { getDriverOriginalCode } from './prisma-errors.js';
+
+const recoveryAttempts = 30;
+const recoveryRetryDelayMs = 1000;
+
+function isRecovering(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'P2010' &&
+    getDriverOriginalCode(error) === '57P03'
+  );
+}
 
 @Injectable()
 export class DatabaseService
@@ -20,10 +34,25 @@ export class DatabaseService
     });
   }
 
+  /** Connects at startup, briefly retrying while PostgreSQL is recovering. */
   async onModuleInit(): Promise<void> {
     try {
-      await this.$connect();
-      await this.$queryRaw`SELECT 1`;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.$connect();
+          await this.$queryRaw`SELECT 1`;
+          break;
+        } catch (error) {
+          if (!isRecovering(error) || attempt >= recoveryAttempts) throw error;
+          if (attempt === 1)
+            this.logger.warn(
+              'PostgreSQL is recovering; waiting for it to become available',
+            );
+          await new Promise((resolve) =>
+            setTimeout(resolve, recoveryRetryDelayMs),
+          );
+        }
+      }
       this.logger.log('Connected to PostgreSQL');
     } catch (error) {
       await this.$disconnect();
@@ -31,6 +60,7 @@ export class DatabaseService
     }
   }
 
+  /** Releases database connections during shutdown. */
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
   }

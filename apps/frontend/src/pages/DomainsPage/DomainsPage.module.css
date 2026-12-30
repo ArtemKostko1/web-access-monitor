@@ -1,0 +1,6 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--mantine-spacing-md);
+}
