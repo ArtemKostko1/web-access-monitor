@@ -100,7 +100,10 @@ export function DomainsPage({
                 {item.category.isSystem && (
                   <span
                     aria-label="Не определено"
-                    style={{ color: '#e5a000', marginRight: 8 }}
+                    style={{
+                      color: 'var(--mantine-color-yellow-text)',
+                      marginRight: 8,
+                    }}
                   >
                     ●
                   </span>
