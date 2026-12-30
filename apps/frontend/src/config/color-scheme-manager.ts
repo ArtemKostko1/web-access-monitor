@@ -1,6 +1,7 @@
 import { localStorageColorSchemeManager } from '@mantine/core';
+import { COLOR_SCHEME_STORAGE_KEY } from './color-scheme-storage-key';
 
-export const COLOR_SCHEME_STORAGE_KEY = 'mantine-color-scheme-value';
+export { COLOR_SCHEME_STORAGE_KEY };
 
 const baseManager = localStorageColorSchemeManager({
   key: COLOR_SCHEME_STORAGE_KEY,

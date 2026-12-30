@@ -101,7 +101,7 @@ export function DomainsPage({
                   <span
                     aria-label="Не определено"
                     style={{
-                      color: 'var(--mantine-color-yellow-text)',
+                      color: '#e5a000',
                       marginRight: 8,
                     }}
                   >

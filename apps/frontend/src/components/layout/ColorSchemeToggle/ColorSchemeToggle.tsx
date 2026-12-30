@@ -20,7 +20,7 @@ const iconProps = {
 
 /** Toggles between light and dark color schemes persisted by Mantine in localStorage. */
 export function ColorSchemeToggle() {
-  const { setColorScheme } = useMantineColorScheme({ keepTransitions: true });
+  const { toggleColorScheme } = useMantineColorScheme({ keepTransitions: true });
   const computedColorScheme = useComputedColorScheme('light');
   const isDark = computedColorScheme === 'dark';
   const label = isDark ? 'Включить светлую тему' : 'Включить тёмную тему';
@@ -31,7 +31,7 @@ export function ColorSchemeToggle() {
         variant="subtle"
         size="lg"
         aria-label={label}
-        onClick={() => setColorScheme(isDark ? 'light' : 'dark')}
+        onClick={() => toggleColorScheme()}
       >
         <span className={styles.icons} data-scheme={computedColorScheme}>
           <svg className={styles.moon} {...iconProps}>
