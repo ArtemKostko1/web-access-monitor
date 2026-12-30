@@ -366,7 +366,7 @@ it('удаляет категорию с выбранной заменой и о
   await vi.waitFor(() => expect(screen.getAllByText('Работа')).toHaveLength(2));
 });
 
-it('отменяет сортировку категорий третьим нажатием', async () => {
+it('отменяет сортировку категорий в цикле сортировки', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -391,7 +391,6 @@ it('отменяет сортировку категорий третьим на
   await screen.findByText('Яблоко');
   const header = screen.getByRole('columnheader', { name: /Название/ });
   const button = screen.getByRole('button', { name: /Название/ });
-  await userEvent.click(button);
   expect(header).toHaveAttribute('aria-sort', 'ascending');
   await userEvent.click(button);
   expect(header).toHaveAttribute('aria-sort', 'descending');

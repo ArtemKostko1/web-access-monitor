@@ -6,7 +6,7 @@ export function useDirectoryList<T extends { name: string }>(
   isPrioritized: (item: T) => boolean = () => false,
 ) {
   const [search, setSearchValue] = useState('');
-  const [sort, setSort] = useState<'asc' | 'desc' | undefined>();
+  const [sort, setSort] = useState<'asc' | 'desc' | undefined>('asc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeValue] = useState(15);
   const setPageSize = (value: number) => {

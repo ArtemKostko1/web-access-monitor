@@ -30,6 +30,8 @@ export function EmployeesPage({
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
     pageSize: 15,
+    sortBy: 'fullName',
+    order: 'asc',
   });
   const { data, isLoading, isFetching, isError } = useEmployeesQuery({
     params: query,

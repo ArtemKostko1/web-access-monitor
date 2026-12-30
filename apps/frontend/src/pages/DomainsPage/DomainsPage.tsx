@@ -32,8 +32,8 @@ export function DomainsPage({
 }) {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [sort, setSort] = useState('');
-  const [direction, setDirection] = useState('');
+  const [sort, setSort] = useState('name');
+  const [direction, setDirection] = useState('asc');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [editing, setEditing] = useState<Domain | null | undefined>();
