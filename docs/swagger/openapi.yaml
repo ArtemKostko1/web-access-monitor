@@ -637,6 +637,37 @@ paths:
       security: *a13
       summary: Переименовать категорию
       tags: *a14
+    delete:
+      description: Требуется ADMIN. Без замены используется системная категория.
+      operationId: CategoriesController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteCategoryDto"
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: Недопустимая категория замены
+        "401": *a11
+        "403": *a12
+        "404":
+          description: ""
+        "409":
+          description: Системную категорию удалить нельзя
+      security: *a13
+      summary: Удалить категорию с переназначением доменов
+      tags: *a14
   /api/domains:
     get:
       description: Требуется ADMIN или ANALYST.
@@ -1108,6 +1139,14 @@ components:
           description: Непустое название в одну строку
       required:
         - name
+    DeleteCategoryDto:
+      type: object
+      properties:
+        replacementCategoryId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: При отсутствии используется системная категория
     DomainDto:
       type: object
       properties:

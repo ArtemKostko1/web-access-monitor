@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
 import { baseApi } from '../../src/api/base-api';
 import { CategoriesPage } from '../../src/pages/CategoriesPage/CategoriesPage';
+import { useDomainsQuery } from '../../src/api/domains-api';
 
 afterEach(() => {
   cleanup();
@@ -290,4 +291,77 @@ it('не сообщает об отсутствии данных во время
     await screen.findAllByText('Не удалось загрузить категории'),
   ).toHaveLength(1);
   expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
+});
+
+it('удаляет категорию с выбранной заменой и обновляет данные', async () => {
+  let items = [
+    { id: 1, name: 'Не определено', isSystem: true },
+    { id: 2, name: 'Новости', isSystem: false },
+    { id: 3, name: 'Работа', isSystem: false },
+  ];
+  let body: unknown;
+  function DomainView() {
+    const { data } = useDomainsQuery({
+      token: 'token',
+      search: '',
+      categoryId: '',
+      sort: 'name',
+      direction: 'asc',
+      page: 1,
+      limit: 15,
+    });
+    return <span>{data?.items[0]?.category.name}</span>;
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.method === 'DELETE') {
+        body = await request.json();
+        items = items.filter((item) => item.id !== 2);
+        return new Response(null, { status: 204 });
+      }
+      if (request.url.includes('/domains'))
+        return Response.json({
+          items: [
+            {
+              id: 5,
+              name: 'example.com',
+              category: body
+                ? { id: 3, name: 'Работа', isSystem: false }
+                : { id: 2, name: 'Новости', isSystem: false },
+            },
+          ],
+          total: 1,
+        });
+      return Response.json(items);
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ADMIN" />
+        <DomainView />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findAllByText('Новости');
+  const row = screen
+    .getAllByText('Новости')
+    .find((element) => element.closest('tr'))!
+    .closest('tr')!;
+  await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+  await userEvent.selectOptions(screen.getByLabelText('Категория замены'), '3');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Подтвердить удаление' }),
+  );
+  await vi.waitFor(() =>
+    expect(screen.queryByText('Новости')).not.toBeInTheDocument(),
+  );
+  expect(body).toEqual({ replacementCategoryId: 3 });
+  await vi.waitFor(() => expect(screen.getAllByText('Работа')).toHaveLength(2));
 });

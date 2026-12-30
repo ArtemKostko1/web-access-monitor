@@ -1119,6 +1119,61 @@
         "tags": [
           "Категории ресурсов"
         ]
+      },
+      "delete": {
+        "description": "Требуется ADMIN. Без замены используется системная категория.",
+        "operationId": "CategoriesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Недопустимая категория замены"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "Системную категорию удалить нельзя"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Удалить категорию с переназначением доменов",
+        "tags": [
+          "Категории ресурсов"
+        ]
       }
     },
     "/api/domains": {
@@ -1837,6 +1892,17 @@
         "required": [
           "name"
         ]
+      },
+      "DeleteCategoryDto": {
+        "type": "object",
+        "properties": {
+          "replacementCategoryId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "При отсутствии используется системная категория"
+          }
+        }
       },
       "DomainDto": {
         "type": "object",

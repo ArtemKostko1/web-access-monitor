@@ -1,4 +1,5 @@
 ﻿import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -49,6 +50,40 @@ export class CategoriesService {
     } catch (error) {
       this.handleError(error);
     }
+  }
+  async remove(id: number, replacementId?: number) {
+    await this.db.$transaction(async (tx) => {
+      const system = await tx.resourceCategory.findFirst({
+        where: { isSystem: true, deletedAt: null },
+        select: { id: true },
+      });
+      if (!system)
+        throw new ConflictException('Системная категория не найдена');
+      const targetId = replacementId ?? system.id;
+      await tx.$queryRaw`SELECT id FROM resource_categories WHERE id IN (${id}, ${targetId}) ORDER BY id FOR UPDATE`;
+      const source = await tx.resourceCategory.findFirst({
+        where: { id, deletedAt: null },
+      });
+      if (!source) throw new NotFoundException('Категория не найдена');
+      if (source.isSystem)
+        throw new ConflictException('Системную категорию нельзя удалить');
+      if (targetId === id)
+        throw new BadRequestException(
+          'Категория замены должна отличаться от удаляемой',
+        );
+      const target = await tx.resourceCategory.findFirst({
+        where: { id: targetId, deletedAt: null },
+      });
+      if (!target) throw new BadRequestException('Категория замены не найдена');
+      await tx.resourceDomain.updateMany({
+        where: { categoryId: id, deletedAt: null },
+        data: { categoryId: targetId },
+      });
+      await tx.resourceCategory.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+    });
   }
   private handleError(error: unknown): never {
     if (

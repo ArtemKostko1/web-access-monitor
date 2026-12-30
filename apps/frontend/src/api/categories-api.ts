@@ -25,6 +25,19 @@ const categoriesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ['Categories']),
     }),
+    deleteCategory: builder.mutation<
+      void,
+      { accessToken: string; id: number; replacementCategoryId?: number }
+    >({
+      query: ({ accessToken, id, replacementCategoryId }) => ({
+        url: `categories/${id}`,
+        method: 'DELETE',
+        body: { ...(replacementCategoryId && { replacementCategoryId }) },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : ['Categories', 'Domains'],
+    }),
     updateCategory: builder.mutation<
       Category,
       { accessToken: string; id: number; name: string }
@@ -42,5 +55,6 @@ const categoriesApi = baseApi.injectEndpoints({
 export const {
   useCategoriesQuery,
   useCreateCategoryMutation,
+  useDeleteCategoryMutation,
   useUpdateCategoryMutation,
 } = categoriesApi;

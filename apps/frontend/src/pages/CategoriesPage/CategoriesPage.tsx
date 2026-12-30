@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { ActionIcon, Button, Text, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Group,
+  Modal,
+  NativeSelect,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import {
   useCategoriesQuery,
   useCreateCategoryMutation,
+  useDeleteCategoryMutation,
   useUpdateCategoryMutation,
   type Category,
 } from '../../api/categories-api';
@@ -25,6 +35,15 @@ export function CategoriesPage({
   useTableLoadError(categories.isError, 'Не удалось загрузить категории');
   const [create] = useCreateCategoryMutation();
   const [update] = useUpdateCategoryMutation();
+  const [remove, { isLoading: removing }] = useDeleteCategoryMutation();
+  const [selected, setSelected] = useState<Category | null>(null);
+  const [replacement, setReplacement] = useState('');
+  const [confirmClose, setConfirmClose] = useState(false);
+  const closeDelete = () => {
+    if (removing) return;
+    if (replacement) setConfirmClose(true);
+    else setSelected(null);
+  };
   const [editing, setEditing] = useState<Category | null | undefined>(
     undefined,
   );
@@ -72,14 +91,27 @@ export function CategoriesPage({
             role === 'ADMIN'
               ? (item) =>
                   !item.isSystem && (
-                    <ActionIcon
-                      variant="subtle"
-                      aria-label="Изменить"
-                      title="Изменить"
-                      onClick={() => setEditing(item)}
-                    >
-                      ✎
-                    </ActionIcon>
+                    <Group gap={0}>
+                      <ActionIcon
+                        variant="subtle"
+                        aria-label="Изменить"
+                        title="Изменить"
+                        onClick={() => setEditing(item)}
+                      >
+                        ✎
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="subtle"
+                        aria-label="Удалить"
+                        title="Удалить"
+                        onClick={() => {
+                          setReplacement('');
+                          setSelected(item);
+                        }}
+                      >
+                        ×
+                      </ActionIcon>
+                    </Group>
                   )
               : undefined
           }
@@ -95,6 +127,88 @@ export function CategoriesPage({
           }
         />
       </div>
+      <Modal.Stack>
+        <Modal
+          stackId="category-delete"
+          opened={!!selected}
+          onClose={closeDelete}
+          title="Удалить категорию?"
+          centered
+        >
+          <Text>{selected?.name}</Text>
+          <NativeSelect
+            label="Категория замены"
+            value={replacement}
+            onChange={(event) => setReplacement(event.currentTarget.value)}
+            data={[
+              { value: '', label: 'Не определено' },
+              ...(categories.data ?? [])
+                .filter(
+                  (category) =>
+                    !category.isSystem && category.id !== selected?.id,
+                )
+                .map((category) => ({
+                  value: String(category.id),
+                  label: category.name,
+                })),
+            ]}
+          />
+          <Group justify="flex-end" mt="md">
+            <Button variant="default" disabled={removing} onClick={closeDelete}>
+              Отмена
+            </Button>
+            <Button
+              color="red"
+              loading={removing}
+              onClick={async () => {
+                if (!selected) return;
+                try {
+                  await remove({
+                    accessToken,
+                    id: selected.id,
+                    ...(replacement && {
+                      replacementCategoryId: Number(replacement),
+                    }),
+                  }).unwrap();
+                  setSelected(null);
+                  notifications.show({
+                    message: 'Категория удалена',
+                    color: 'green',
+                  });
+                } catch {
+                  notifications.show({
+                    message: 'Не удалось удалить категорию',
+                    color: 'red',
+                  });
+                }
+              }}
+            >
+              Подтвердить удаление
+            </Button>
+          </Group>
+        </Modal>
+        <Modal
+          stackId="category-discard"
+          opened={confirmClose}
+          onClose={() => setConfirmClose(false)}
+          title="Несохранённые изменения"
+        >
+          <Text>Выйти без сохранения изменений?</Text>
+          <Group justify="flex-end" mt="md">
+            <Button variant="default" onClick={() => setConfirmClose(false)}>
+              Остаться
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmClose(false);
+                setSelected(null);
+              }}
+            >
+              Выйти
+            </Button>
+          </Group>
+        </Modal>
+      </Modal.Stack>
       {editing !== undefined && (
         <DirectoryNameForm
           initialName={editing?.name ?? ''}

@@ -107,41 +107,50 @@ export class DomainsService {
     retried: boolean,
   ): Promise<DomainDto> {
     const name = normalize(dto.name);
-    const category = await this.db.resourceCategory.findFirst({
-      where: dto.categoryId
-        ? { id: dto.categoryId, deletedAt: null }
-        : { isSystem: true, deletedAt: null },
-      select: { id: true },
-    });
-    if (!category) throw new BadRequestException('Категория не найдена');
     try {
-      if (id) {
-        const changed = await this.db.resourceDomain.updateMany({
-          where: { id, deletedAt: null },
-          data: {
-            name,
-            displayName: domainToUnicode(name),
-            categoryId: category.id,
-          },
+      return await this.db.$transaction(async (tx) => {
+        const category = await tx.resourceCategory.findFirst({
+          where: dto.categoryId
+            ? { id: dto.categoryId, deletedAt: null }
+            : { isSystem: true, deletedAt: null },
+          select: { id: true },
         });
-        if (!changed.count) throw new NotFoundException('Домен не найден');
+        if (!category) throw new BadRequestException('Категория не найдена');
+        await tx.$queryRaw`SELECT id FROM resource_categories WHERE id = ${category.id} FOR UPDATE`;
+        if (
+          !(await tx.resourceCategory.findFirst({
+            where: { id: category.id, deletedAt: null },
+          }))
+        )
+          throw new BadRequestException('Категория не найдена');
+        if (id) {
+          const changed = await tx.resourceDomain.updateMany({
+            where: { id, deletedAt: null },
+            data: {
+              name,
+              displayName: domainToUnicode(name),
+              categoryId: category.id,
+            },
+          });
+          if (!changed.count) throw new NotFoundException('Домен не найден');
+          return display(
+            await tx.resourceDomain.findUniqueOrThrow({
+              where: { id },
+              select,
+            }),
+          );
+        }
         return display(
-          await this.db.resourceDomain.findUniqueOrThrow({
-            where: { id },
+          await tx.resourceDomain.create({
+            data: {
+              name,
+              displayName: domainToUnicode(name),
+              categoryId: category.id,
+            },
             select,
           }),
         );
-      }
-      return display(
-        await this.db.resourceDomain.create({
-          data: {
-            name,
-            displayName: domainToUnicode(name),
-            categoryId: category.id,
-          },
-          select,
-        }),
-      );
+      });
     } catch (error) {
       if (
         typeof error === 'object' &&

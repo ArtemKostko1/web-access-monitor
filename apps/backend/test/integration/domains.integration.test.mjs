@@ -313,4 +313,165 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
         403,
       );
   });
+  it('reassigns active domains when deleting a category', async () => {
+    const token = (await login()).body.accessToken;
+    const createCategory = async (name) =>
+      (await request('/categories', { method: 'POST', token, body: { name } }))
+        .body;
+    const source = await createCategory('Удаляемая категория');
+    const replacement = await createCategory('Новая категория');
+    await request('/domains', {
+      method: 'POST',
+      token,
+      body: { name: 'reassigned.example', categoryId: source.id },
+    });
+    assert.equal(
+      (
+        await request(`/categories/${source.id}`, {
+          method: 'DELETE',
+          token,
+          body: { replacementCategoryId: replacement.id },
+        })
+      ).status,
+      204,
+    );
+    const domains = await request('/domains?search=reassigned', { token });
+    assert.equal(domains.body.items[0].category.id, replacement.id);
+    assert.equal(
+      (await request('/categories', { token })).body.some(
+        (item) => item.id === source.id,
+      ),
+      false,
+    );
+  });
+
+  it('defaults the replacement and protects categories and roles', async () => {
+    const token = (await login()).body.accessToken;
+    const source = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'По умолчанию' },
+      })
+    ).body;
+    await request('/domains', {
+      method: 'POST',
+      token,
+      body: { name: 'default-category.example', categoryId: source.id },
+    });
+    const system = (await request('/categories', { token })).body.find(
+      (item) => item.isSystem,
+    );
+    assert.equal(
+      (await request(`/categories/${system.id}`, { method: 'DELETE', token }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/categories/${source.id}`, {
+          method: 'DELETE',
+          token,
+          body: { replacementCategoryId: source.id },
+        })
+      ).status,
+      400,
+    );
+    const passwordHash = hashSync('password123', 4);
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT code::text, lower(code::text), '${passwordHash}', id, 1, now() FROM "Role" WHERE code IN ('ANALYST', 'EMPLOYEE') ON CONFLICT ("username") DO NOTHING;`,
+        stdio: 'pipe',
+      },
+    );
+    for (const role of ['analyst', 'employee']) {
+      const roleToken = (await login(role)).body.accessToken;
+      assert.equal(
+        (
+          await request(`/categories/${source.id}`, {
+            method: 'DELETE',
+            token: roleToken,
+          })
+        ).status,
+        403,
+      );
+    }
+    assert.equal(
+      (await request(`/categories/${source.id}`, { method: 'DELETE', token }))
+        .status,
+      204,
+    );
+    assert.equal(
+      (await request('/domains?search=default-category', { token })).body
+        .items[0].category.id,
+      system.id,
+    );
+  });
+  it('rolls back domain reassignment if deletion fails', async () => {
+    const token = (await login()).body.accessToken;
+    const source = (
+      await request('/categories', {
+        method: 'POST',
+        token,
+        body: { name: 'Проверка транзакции' },
+      })
+    ).body;
+    await request('/domains', {
+      method: 'POST',
+      token,
+      body: { name: 'rollback.example', categoryId: source.id },
+    });
+    const sql = (statement) =>
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        { input: statement, stdio: 'pipe' },
+      );
+    sql(
+      `CREATE FUNCTION reject_category_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id = ${source.id} AND NEW."deletedAt" IS NOT NULL THEN RAISE EXCEPTION 'test rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_category_delete BEFORE UPDATE ON resource_categories FOR EACH ROW EXECUTE FUNCTION reject_category_delete();`,
+    );
+    try {
+      assert.equal(
+        (await request(`/categories/${source.id}`, { method: 'DELETE', token }))
+          .status,
+        500,
+      );
+      assert.equal(
+        (await request('/domains?search=rollback', { token })).body.items[0]
+          .category.id,
+        source.id,
+      );
+      assert.ok(
+        (await request('/categories', { token })).body.some(
+          (item) => item.id === source.id,
+        ),
+      );
+    } finally {
+      sql(
+        'DROP TRIGGER reject_category_delete ON resource_categories; DROP FUNCTION reject_category_delete();',
+      );
+    }
+  });
 });
