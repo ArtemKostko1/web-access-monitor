@@ -10,7 +10,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. Row selection is toggled by clicking a row and cleared with Escape. */
 export function DataTable<T>({
   title,
   columns,
@@ -40,6 +40,14 @@ export function DataTable<T>({
     if (scrollResetKey !== undefined && scrollRef.current)
       scrollRef.current.scrollTop = 0;
   }, [scrollResetKey]);
+  useEffect(() => {
+    if (selectedKey === null) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedKey(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedKey]);
   return (
     <section className={styles.container} aria-label={title}>
       <header className={styles.header}>
@@ -93,7 +101,8 @@ export function DataTable<T>({
                     event.target.closest('button, a, input, select, textarea')
                   )
                     return;
-                  setSelectedKey(recordKey(record));
+                  const key = recordKey(record);
+                  setSelectedKey((current) => (current === key ? null : key));
                 }}
               >
                 {columns.map((column) => (

@@ -71,4 +71,29 @@ it('selects a clicked row and moves selection to another row', async () => {
   await user.click(screen.getByText('Анна'));
   expect(first).toHaveAttribute('aria-selected', 'false');
   expect(second).toHaveAttribute('aria-selected', 'true');
+  await user.click(screen.getByText('Анна'));
+  expect(second).toHaveAttribute('aria-selected', 'false');
+});
+
+it('clears row selection when Escape is pressed', async () => {
+  render(
+    <DataTable
+      title="Список"
+      columns={[
+        {
+          key: 'name',
+          title: 'Имя',
+          render: (row: { id: number; name: string }) => row.name,
+        },
+      ]}
+      records={[{ id: 1, name: 'Иван' }]}
+      recordKey={(row) => row.id}
+    />,
+  );
+  const user = userEvent.setup();
+  const row = screen.getByText('Иван').closest('tr');
+  await user.click(screen.getByText('Иван'));
+  expect(row).toHaveAttribute('aria-selected', 'true');
+  await user.keyboard('{Escape}');
+  expect(row).toHaveAttribute('aria-selected', 'false');
 });
