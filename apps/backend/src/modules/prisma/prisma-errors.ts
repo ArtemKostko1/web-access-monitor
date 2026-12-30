@@ -9,11 +9,7 @@ export function hasPrismaCode(error: unknown, code: string): boolean {
 }
 
 function readOriginalCode(value: unknown): unknown {
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    'originalCode' in value
-  )
+  if (typeof value === 'object' && value !== null && 'originalCode' in value)
     return value.originalCode;
   return undefined;
 }
@@ -44,5 +40,7 @@ export function getDriverOriginalCode(error: unknown): unknown {
 
 /** Detects transaction serialization conflicts reported either as P2034 or as SQLSTATE 40001 via the pg adapter. */
 export function isSerializationConflict(error: unknown): boolean {
-  return hasPrismaCode(error, 'P2034') || getDriverOriginalCode(error) === '40001';
+  return (
+    hasPrismaCode(error, 'P2034') || getDriverOriginalCode(error) === '40001'
+  );
 }

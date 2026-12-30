@@ -9,7 +9,9 @@ describe('getApiErrorStatus', () => {
   it('extracts numeric HTTP statuses and RTK network status codes', () => {
     expect(getApiErrorStatus({ status: 409, data: {} })).toBe(409);
     expect(getApiErrorStatus({ status: 'FETCH_ERROR' })).toBe('FETCH_ERROR');
-    expect(getApiErrorStatus({ status: 'TIMEOUT_ERROR' })).toBe('TIMEOUT_ERROR');
+    expect(getApiErrorStatus({ status: 'TIMEOUT_ERROR' })).toBe(
+      'TIMEOUT_ERROR',
+    );
   });
 
   it('returns undefined for unsupported statuses and non-objects', () => {

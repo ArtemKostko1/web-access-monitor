@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Button, Group, Modal, NativeSelect, Text, TextInput } from '@mantine/core';
+import {
+  Button,
+  Group,
+  Modal,
+  NativeSelect,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCategoriesQuery } from '../../api/categories-api';
 import {
@@ -245,7 +252,8 @@ function DomainForm({
         color: 'green',
       });
     } catch (failure) {
-      const message = getApiErrorMessage(failure) ?? 'Не удалось сохранить домен';
+      const message =
+        getApiErrorMessage(failure) ?? 'Не удалось сохранить домен';
       setError(message);
       notifications.show({ message, color: 'red' });
     }
@@ -255,9 +263,7 @@ function DomainForm({
       title={initial ? 'Изменить домен' : 'Новый домен'}
       stackId="domain-form"
       discardStackId="domain-discard"
-      isDirty={
-        name !== (initial?.name ?? '') || category !== initialCategory
-      }
+      isDirty={name !== (initial?.name ?? '') || category !== initialCategory}
       onClose={onClose}
       onSubmit={submit}
     >

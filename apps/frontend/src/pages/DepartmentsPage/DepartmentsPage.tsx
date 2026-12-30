@@ -77,8 +77,7 @@ export function DepartmentsPage({
             successMessage: editing
               ? 'Подразделение изменено'
               : 'Подразделение создано',
-            conflictMessage:
-              'Подразделение с таким названием уже существует',
+            conflictMessage: 'Подразделение с таким названием уже существует',
             failureMessage: 'Не удалось сохранить подразделение',
           }}
           save={(name) =>

@@ -33,11 +33,7 @@ export function AppLayout({
         showNavigation={showNavigation}
       />
       {showNavigation && (
-        <Navbar
-          opened={opened}
-          onClose={() => setOpened(false)}
-          role={role}
-        />
+        <Navbar opened={opened} onClose={() => setOpened(false)} role={role} />
       )}
       <MainContent>
         <Outlet />

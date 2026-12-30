@@ -288,9 +288,7 @@ it.each(['EMPLOYEE', 'ADMIN', 'ANALYST'])(
         'Категории ресурсов',
         'Домены',
       ]) {
-        expect(
-          screen.getByRole('link', { name: label }),
-        ).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
       }
     }
   },

@@ -51,9 +51,7 @@ export function CategoriesPage({
         isError={categories.isError}
         headerAction={
           role === 'ADMIN' && (
-            <Button onClick={() => setEditing(null)}>
-              Добавить категорию
-            </Button>
+            <Button onClick={() => setEditing(null)}>Добавить категорию</Button>
           )
         }
         actions={
@@ -98,7 +96,11 @@ export function CategoriesPage({
             ]}
           />
           <Group justify="flex-end" mt="md">
-            <Button variant="default" disabled={removing} onClick={requestClose}>
+            <Button
+              variant="default"
+              disabled={removing}
+              onClick={requestClose}
+            >
               Отмена
             </Button>
             <Button
@@ -146,8 +148,7 @@ export function CategoriesPage({
             successMessage: editing
               ? 'Категория изменена'
               : 'Категория создана',
-            conflictMessage:
-              'Категория с таким названием уже существует',
+            conflictMessage: 'Категория с таким названием уже существует',
             failureMessage: 'Не удалось сохранить категорию',
           }}
           save={(name) =>

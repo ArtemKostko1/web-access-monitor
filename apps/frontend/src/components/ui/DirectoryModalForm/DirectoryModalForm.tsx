@@ -54,7 +54,11 @@ export function DirectoryModalForm({
           <Stack>
             {children}
             <Group justify="flex-end">
-              <Button variant="default" onClick={requestClose} disabled={loading}>
+              <Button
+                variant="default"
+                onClick={requestClose}
+                disabled={loading}
+              >
                 Отмена
               </Button>
               <Button type="submit" loading={loading}>

@@ -13,11 +13,7 @@ it('renders discard confirmation text and delegates stay and discard choices', a
   const onDiscard = vi.fn();
   render(
     <MantineProvider>
-      <DiscardChangesModal
-        opened
-        onStay={onStay}
-        onDiscard={onDiscard}
-      />
+      <DiscardChangesModal opened onStay={onStay} onDiscard={onDiscard} />
     </MantineProvider>,
   );
   expect(

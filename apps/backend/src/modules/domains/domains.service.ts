@@ -17,12 +17,7 @@ import { DomainDto, DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
 /** Normalizes a domain or HTTP/HTTPS URL to its ASCII name without www, or throws 400 for invalid input. */
 export function normalizeDomain(input: string): string {
   const value = input.trim();
-  if (
-    !value ||
-    /\s/.test(value) ||
-    /\\/.test(value) ||
-    /^[/?#]/.test(value)
-  )
+  if (!value || /\s/.test(value) || /\\/.test(value) || /^[/?#]/.test(value))
     throw new BadRequestException('Недопустимый адрес домена');
   if (/^https?:/i.test(value) && !/^https?:\/\/[^/?#]/i.test(value))
     throw new BadRequestException('Недопустимый адрес домена');
@@ -163,10 +158,7 @@ export class DomainsService {
           { isolationLevel: 'Serializable' },
         );
       } catch (error) {
-        if (
-          !isSerializationConflict(error) ||
-          attempt >= maxClassifyAttempts
-        )
+        if (!isSerializationConflict(error) || attempt >= maxClassifyAttempts)
           throw error;
         await delay(Math.floor(Math.random() * 60));
       }

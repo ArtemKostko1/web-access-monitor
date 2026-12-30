@@ -724,9 +724,12 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     for (let index = 0; index < 6; index++) {
       assert.equal(
         (
-          await request(`/domains?search=deep${index}.registered-first.example`, {
-            token,
-          })
+          await request(
+            `/domains?search=deep${index}.registered-first.example`,
+            {
+              token,
+            },
+          )
         ).body.total,
         0,
       );

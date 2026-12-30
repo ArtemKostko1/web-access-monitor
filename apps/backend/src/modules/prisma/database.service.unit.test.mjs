@@ -50,7 +50,10 @@ describe('database startup', () => {
     const db = new DatabaseService();
     for (const failure of [
       new Error('invalid credentials'),
-      { code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: '23505' } } } },
+      {
+        code: 'P2010',
+        meta: { driverAdapterError: { cause: { originalCode: '23505' } } },
+      },
       { code: 'P2010', meta: { driverAdapterError: {} } },
       { code: 'P2010', meta: null },
     ]) {

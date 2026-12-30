@@ -3,11 +3,7 @@ import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { Button, Group, Select, Text, TextInput } from '@mantine/core';
 import { useEmployeesQuery } from '../../api/employees-api';
-import type {
-  Employee,
-  EmployeeQuery,
-  SortBy,
-} from '../../types/employee';
+import type { Employee, EmployeeQuery, SortBy } from '../../types/employee';
 import type { Role } from '../../types/role';
 import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../../constants/pagination';
 import {

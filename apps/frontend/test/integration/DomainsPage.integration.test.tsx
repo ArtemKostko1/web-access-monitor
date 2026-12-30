@@ -362,7 +362,9 @@ it('переключает сортировку доменов между кат
     </Provider>,
   );
   await screen.findByText('Данные отсутствуют');
-  const categoryHeader = screen.getByRole('columnheader', { name: /Категория/ });
+  const categoryHeader = screen.getByRole('columnheader', {
+    name: /Категория/,
+  });
   const nameHeader = screen.getByRole('columnheader', { name: /Домен/ });
   const button = screen.getByRole('button', { name: /Категория/ });
   expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
@@ -379,9 +381,7 @@ it('переключает сортировку доменов между кат
   await userEvent.click(button);
   expect(categoryHeader).not.toHaveAttribute('aria-sort');
   expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
-  await userEvent.click(
-    screen.getByRole('button', { name: /Домен/ }),
-  );
+  await userEvent.click(screen.getByRole('button', { name: /Домен/ }));
   await vi.waitFor(() => {
     expect(urls.at(-1)?.searchParams.get('sort')).toBe('name');
     expect(urls.at(-1)?.searchParams.get('direction')).toBe('desc');

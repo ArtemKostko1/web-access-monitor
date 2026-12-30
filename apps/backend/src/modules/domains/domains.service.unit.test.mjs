@@ -8,7 +8,11 @@ import {
 
 const system = { id: 1, name: 'Не определено' };
 
-function makeService({ domains = [], categories = [system], transaction } = {}) {
+function makeService({
+  domains = [],
+  categories = [system],
+  transaction,
+} = {}) {
   const created = [];
   const txCalls = [];
   const runTransaction = async (fn, options) => {
@@ -26,9 +30,7 @@ function makeService({ domains = [], categories = [system], transaction } = {}) 
             })),
         createMany: async ({ data }) => {
           for (const item of data) {
-            if (
-              !domains.some((d) => d.name === item.name && !d.deletedAt)
-            ) {
+            if (!domains.some((d) => d.name === item.name && !d.deletedAt)) {
               domains.push({ ...item, deletedAt: null, category: system });
               created.push(item);
             }
@@ -39,9 +41,7 @@ function makeService({ domains = [], categories = [system], transaction } = {}) 
           const found = domains.find(
             (d) => d.name === where.name && d.deletedAt === null,
           );
-          return found
-            ? { category: { ...found.category } }
-            : null;
+          return found ? { category: { ...found.category } } : null;
         },
       },
     };
@@ -55,7 +55,9 @@ function makeService({ domains = [], categories = [system], transaction } = {}) 
     },
     resourceDomain: {
       findMany: async () => {
-        throw new Error('classify must not query domains outside its transaction');
+        throw new Error(
+          'classify must not query domains outside its transaction',
+        );
       },
     },
     $transaction: runTransaction,
@@ -65,10 +67,19 @@ function makeService({ domains = [], categories = [system], transaction } = {}) 
 
 describe('normalizeDomain', () => {
   it('accepts hostnames and HTTP/HTTPS URLs and normalizes them', () => {
-    assert.equal(normalizeDomain('HTTPS://WWW.Example.com:8443/a?b=1#c'), 'example.com');
+    assert.equal(
+      normalizeDomain('HTTPS://WWW.Example.com:8443/a?b=1#c'),
+      'example.com',
+    );
     assert.equal(normalizeDomain('example.com'), 'example.com');
-    assert.equal(normalizeDomain('http://www.пример.рф/путь'), 'xn--e1afmkfd.xn--p1ai');
-    assert.equal(normalizeDomain('Example.com:8080/path?x=1#frag'), 'example.com');
+    assert.equal(
+      normalizeDomain('http://www.пример.рф/путь'),
+      'xn--e1afmkfd.xn--p1ai',
+    );
+    assert.equal(
+      normalizeDomain('Example.com:8080/path?x=1#frag'),
+      'example.com',
+    );
   });
 
   it('rejects protocol-relative and leading path/query/fragment garbage, credentials, IPs and other schemes', () => {
@@ -98,15 +109,30 @@ describe('DomainsService.classify', () => {
   it('normalizes URLs like manual creation and picks the most specific label-boundary match inside Serializable transaction', async () => {
     const { service, txCalls } = makeService({
       domains: [
-        { name: 'example.com', deletedAt: null, category: { id: 2, name: 'Родитель' } },
-        { name: 'sub.example.com', deletedAt: null, category: { id: 3, name: 'Поддомен' } },
-        { name: 'notexample.com', deletedAt: null, category: { id: 4, name: 'Чужой' } },
+        {
+          name: 'example.com',
+          deletedAt: null,
+          category: { id: 2, name: 'Родитель' },
+        },
+        {
+          name: 'sub.example.com',
+          deletedAt: null,
+          category: { id: 3, name: 'Поддомен' },
+        },
+        {
+          name: 'notexample.com',
+          deletedAt: null,
+          category: { id: 4, name: 'Чужой' },
+        },
       ],
     });
-    assert.deepEqual(await service.classify('HTTPS://WWW.Sub.Example.com:8443/a?b=1#c'), {
-      id: 3,
-      name: 'Поддомен',
-    });
+    assert.deepEqual(
+      await service.classify('HTTPS://WWW.Sub.Example.com:8443/a?b=1#c'),
+      {
+        id: 3,
+        name: 'Поддомен',
+      },
+    );
     assert.deepEqual(await service.classify('other.sub.example.com'), {
       id: 3,
       name: 'Поддомен',
@@ -115,12 +141,16 @@ describe('DomainsService.classify', () => {
       id: 4,
       name: 'Чужой',
     });
-    assert.ok(txCalls.every((options) => options?.isolationLevel === 'Serializable'));
+    assert.ok(
+      txCalls.every((options) => options?.isolationLevel === 'Serializable'),
+    );
   });
 
   it('does not treat a bare TLD label as a registrable domain candidate', async () => {
     const { service, created } = makeService({
-      domains: [{ name: 'com', deletedAt: null, category: { id: 9, name: 'TLD' } }],
+      domains: [
+        { name: 'com', deletedAt: null, category: { id: 9, name: 'TLD' } },
+      ],
     });
     assert.deepEqual(await service.classify('example.com'), system);
     assert.equal(created.length, 1);
@@ -130,7 +160,11 @@ describe('DomainsService.classify', () => {
   it('prefers a registered subdomain in the undefined category over its parent and creates nothing', async () => {
     const { service, created } = makeService({
       domains: [
-        { name: 'example.com', deletedAt: null, category: { id: 2, name: 'Родитель' } },
+        {
+          name: 'example.com',
+          deletedAt: null,
+          category: { id: 2, name: 'Родитель' },
+        },
         { name: 'sub.example.com', deletedAt: null, category: system },
       ],
     });
@@ -164,10 +198,20 @@ describe('DomainsService.classify', () => {
       service.classify('new-unknown.example'),
     ]);
     assert.deepEqual(first, [system, system]);
-    assert.equal(domains.filter((d) => d.name === 'new-unknown.example' && !d.deletedAt).length, 1);
+    assert.equal(
+      domains.filter((d) => d.name === 'new-unknown.example' && !d.deletedAt)
+        .length,
+      1,
+    );
 
     const known = makeService({
-      domains: [{ name: 'known.example', deletedAt: null, category: { id: 5, name: 'Старое имя' } }],
+      domains: [
+        {
+          name: 'known.example',
+          deletedAt: null,
+          category: { id: 5, name: 'Старое имя' },
+        },
+      ],
     });
     const snapshot = await known.service.classify('known.example');
     known.domains[0].category.name = 'Новое имя';
@@ -177,13 +221,20 @@ describe('DomainsService.classify', () => {
   it('ignores soft-deleted matches and recreates a soft-deleted domain when no parent applies', async () => {
     const { service, domains } = makeService({
       domains: [
-        { name: 'gone.example', displayName: 'gone.example', categoryId: 1, deletedAt: new Date() },
+        {
+          name: 'gone.example',
+          displayName: 'gone.example',
+          categoryId: 1,
+          deletedAt: new Date(),
+        },
         { name: 'parent.example', deletedAt: new Date(), category: system },
       ],
     });
     assert.deepEqual(await service.classify('gone.example'), system);
     assert.equal(domains.filter((d) => d.name === 'gone.example').length, 2);
-    assert.ok(domains.some((d) => d.name === 'gone.example' && d.deletedAt === null));
+    assert.ok(
+      domains.some((d) => d.name === 'gone.example' && d.deletedAt === null),
+    );
   });
 
   it('retries P2034 serialization conflicts and finds a parent committed after the first snapshot', async () => {
@@ -241,7 +292,10 @@ describe('DomainsService.classify', () => {
         return fn(tx);
       },
     });
-    assert.deepEqual(await driverConflict.service.classify('driver.example'), system);
+    assert.deepEqual(
+      await driverConflict.service.classify('driver.example'),
+      system,
+    );
     assert.equal(driverConflict.txCalls.length, 2);
 
     const p2010Conflict = makeService({
@@ -254,7 +308,10 @@ describe('DomainsService.classify', () => {
         return fn(tx);
       },
     });
-    assert.deepEqual(await p2010Conflict.service.classify('p2010.example'), system);
+    assert.deepEqual(
+      await p2010Conflict.service.classify('p2010.example'),
+      system,
+    );
     assert.equal(p2010Conflict.txCalls.length, 2);
 
     for (const failure of [

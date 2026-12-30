@@ -467,18 +467,21 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
   it('rejects deletion of non-empty departments and keeps transfers separate and durable', async () => {
     const token = (await login()).body.accessToken;
     const sql = (statement) =>
-      docker([
-        'exec',
-        '-i',
-        container,
-        'psql',
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-U',
-        'postgres',
-        '-d',
-        'auth_test',
-      ], { input: statement });
+      docker(
+        [
+          'exec',
+          '-i',
+          container,
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'postgres',
+          '-d',
+          'auth_test',
+        ],
+        { input: statement },
+      );
     const createDepartment = async (name) =>
       (
         await request('/departments', {
@@ -592,8 +595,12 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
         204,
       );
       assert.equal(
-        (await request(`/departments/${source.id}`, { method: 'DELETE', token }))
-          .status,
+        (
+          await request(`/departments/${source.id}`, {
+            method: 'DELETE',
+            token,
+          })
+        ).status,
         500,
       );
       assert.ok(
