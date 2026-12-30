@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './DataTable.module.css';
 
 export interface TableColumn<T> {
@@ -10,7 +10,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling. */
 export function DataTable<T>({
   title,
   columns,
@@ -20,6 +20,7 @@ export function DataTable<T>({
   tools,
   actions,
   footer,
+  scrollResetKey,
 }: {
   title: string;
   columns: TableColumn<T>[];
@@ -29,7 +30,13 @@ export function DataTable<T>({
   tools?: ReactNode;
   actions?: (record: T) => ReactNode;
   footer?: ReactNode;
+  scrollResetKey?: string;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scrollResetKey !== undefined && scrollRef.current)
+      scrollRef.current.scrollTop = 0;
+  }, [scrollResetKey]);
   return (
     <section className={styles.container} aria-label={title}>
       <header className={styles.header}>
@@ -37,7 +44,7 @@ export function DataTable<T>({
         {headerAction}
       </header>
       {tools && <div className={styles.tools}>{tools}</div>}
-      <div className={styles.scroll}>
+      <div className={styles.scroll} ref={scrollRef}>
         <table className={actions ? styles.withActions : undefined}>
           <thead>
             <tr>

@@ -57,6 +57,7 @@ export function DomainsPage({
     <>
       <DataTable
         title="Домены"
+        scrollResetKey={`${page}:${limit}`}
         records={domains.data?.items ?? []}
         recordKey={(item) => item.id}
         headerAction={

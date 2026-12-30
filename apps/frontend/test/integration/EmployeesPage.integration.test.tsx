@@ -367,7 +367,10 @@ it('выбирает число сотрудников в футере и отп
   const selector = screen.getByLabelText('На странице');
   expect(selector.closest('footer')).not.toBeNull();
   expect(selector).toHaveValue('15');
+  const scroll = screen.getByRole('table').parentElement!;
+  scroll.scrollTop = 100;
   await user.selectOptions(selector, '25');
+  expect(scroll.scrollTop).toBe(0);
   await vi.waitFor(() => {
     expect(requests.at(-1)?.searchParams.get('pageSize')).toBe('25');
     expect(requests.at(-1)?.searchParams.get('page')).toBe('1');

@@ -200,7 +200,10 @@ it('выбирает число доменов в футере и возвращ
   );
   const selector = screen.getByLabelText('На странице');
   expect(selector.closest('footer')).not.toBeNull();
+  const scroll = screen.getByRole('table').parentElement!;
+  scroll.scrollTop = 100;
   await userEvent.selectOptions(selector, '25');
+  expect(scroll.scrollTop).toBe(0);
   await vi.waitFor(() => {
     expect(requests.at(-1)?.searchParams.get('limit')).toBe('25');
     expect(requests.at(-1)?.searchParams.get('page')).toBe('1');

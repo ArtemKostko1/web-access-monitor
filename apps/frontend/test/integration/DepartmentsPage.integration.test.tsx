@@ -634,7 +634,10 @@ it('позволяет выбрать число подразделений в �
   await userEvent.selectOptions(selector, '10');
   await userEvent.click(screen.getByRole('button', { name: '2' }));
   expect(screen.getByText('Отдел 10')).toBeInTheDocument();
+  const scroll = screen.getByRole('table').parentElement!;
+  scroll.scrollTop = 100;
   await userEvent.selectOptions(selector, '25');
+  expect(scroll.scrollTop).toBe(0);
   expect(screen.getByText('Отдел 00')).toBeInTheDocument();
   expect(screen.getByText('Отдел 24')).toBeInTheDocument();
   expect(screen.queryByText('Отдел 25')).not.toBeInTheDocument();

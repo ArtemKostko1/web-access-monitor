@@ -236,9 +236,14 @@ it('меняет число категорий в футере и возвращ
   expect(selector).toHaveValue('15');
   await userEvent.selectOptions(selector, '10');
   expect(screen.queryByText('Категория 09')).not.toBeInTheDocument();
+  const scroll = screen.getByRole('table').parentElement!;
+  scroll.scrollTop = 100;
   await userEvent.click(screen.getByRole('button', { name: '2' }));
+  expect(scroll.scrollTop).toBe(0);
   expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
+  scroll.scrollTop = 100;
   await userEvent.selectOptions(selector, '25');
+  expect(scroll.scrollTop).toBe(0);
   expect(screen.getByText('Не определено')).toBeInTheDocument();
   expect(screen.getByText('Категория 23')).toBeInTheDocument();
   expect(screen.queryByText('Категория 24')).not.toBeInTheDocument();

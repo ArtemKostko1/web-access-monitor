@@ -49,6 +49,7 @@ export function CategoriesPage({
               sortDirection: list.sort,
             },
           ]}
+          scrollResetKey={`${list.currentPage}:${list.pageSize}`}
           records={list.records}
           recordKey={(item) => item.id}
           headerAction={

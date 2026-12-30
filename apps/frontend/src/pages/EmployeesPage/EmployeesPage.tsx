@@ -92,6 +92,7 @@ export function EmployeesPage({
       )}
       <DataTable
         title="Сотрудники"
+        scrollResetKey={`${query.page}:${query.pageSize}`}
         columns={columns}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
