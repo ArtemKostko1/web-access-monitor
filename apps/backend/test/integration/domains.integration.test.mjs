@@ -526,6 +526,23 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
         .total,
       0,
     );
+    const removable = (
+      await request('/domains', {
+        method: 'POST',
+        token,
+        body: { name: 'recreate.example' },
+      })
+    ).body;
+    await request(`/domains/${removable.id}`, { method: 'DELETE', token });
+    assert.deepEqual(await domains.classify('recreate.example'), {
+      id: system.id,
+      name: system.name,
+    });
+    const recreated = (
+      await request('/domains?search=recreate.example', { token })
+    ).body;
+    assert.equal(recreated.total, 1);
+    assert.notEqual(recreated.items[0].id, removable.id);
     const snapshot = await domains.classify('parent.example');
     await request(`/categories/${category.id}`, {
       method: 'PATCH',
