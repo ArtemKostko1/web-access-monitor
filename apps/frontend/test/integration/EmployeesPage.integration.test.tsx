@@ -324,6 +324,7 @@ it('пустая таблица сотрудников не сообщает о�
     ).toHaveLength(3),
   );
   expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 it('выбирает число сотрудников в футере и отправляет размер с первой страницей', async () => {

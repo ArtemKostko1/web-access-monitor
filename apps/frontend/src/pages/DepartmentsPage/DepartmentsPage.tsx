@@ -53,6 +53,11 @@ export function DepartmentsPage({
             },
           ]}
           scrollResetKey={`${list.currentPage}:${list.pageSize}`}
+          showEmptyState={
+            departments.data !== undefined &&
+            !departments.isFetching &&
+            !departments.isError
+          }
           records={list.records}
           recordKey={(item) => item.id}
           headerAction={

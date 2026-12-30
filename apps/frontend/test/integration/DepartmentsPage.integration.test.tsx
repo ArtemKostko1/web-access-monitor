@@ -600,6 +600,7 @@ it('пустой список подразделений не сообщает �
     ).toBe(true),
   );
   expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
   expect(show).not.toHaveBeenCalled();
   show.mockRestore();
 });

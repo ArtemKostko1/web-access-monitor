@@ -30,7 +30,7 @@ export function EmployeesPage({
     page: 1,
     pageSize: 15,
   });
-  const { data, isLoading, isError } = useEmployeesQuery({
+  const { data, isLoading, isFetching, isError } = useEmployeesQuery({
     params: query,
     accessToken,
   });
@@ -94,6 +94,7 @@ export function EmployeesPage({
         title="Сотрудники"
         scrollResetKey={`${query.page}:${query.pageSize}`}
         columns={columns}
+        showEmptyState={data !== undefined && !isFetching && !isError}
         records={data?.items ?? []}
         recordKey={(x) => x.id}
         headerAction={

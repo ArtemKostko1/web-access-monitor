@@ -25,10 +25,26 @@
   overflow: auto;
 }
 .scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
   container-type: size;
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--mantine-color-dimmed, #6b7280);
+  pointer-events: none;
+}
+.emptyIcon {
+  width: 5rem;
+  height: 5rem;
 }
 .scroll table {
   width: 100%;

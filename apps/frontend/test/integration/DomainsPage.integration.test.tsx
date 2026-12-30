@@ -56,6 +56,7 @@ it('создаёт домен и обновляет список', async () => {
       </MantineProvider>
     </Provider>,
   );
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Добавить домен' }));
   await userEvent.type(
     await screen.findByRole('textbox', { name: /Домен/ }),
@@ -63,6 +64,7 @@ it('создаёт домен и обновляет список', async () => {
   );
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   expect(await screen.findByText('example.com')).toBeInTheDocument();
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
 });
 it('аналитик видит список и фильтрует домены, но не может изменять их', async () => {
   vi.stubGlobal(

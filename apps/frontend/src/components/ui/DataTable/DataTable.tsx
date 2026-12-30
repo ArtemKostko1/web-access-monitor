@@ -10,7 +10,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. */
 export function DataTable<T>({
   title,
   columns,
@@ -21,6 +21,7 @@ export function DataTable<T>({
   actions,
   footer,
   scrollResetKey,
+  showEmptyState = true,
 }: {
   title: string;
   columns: TableColumn<T>[];
@@ -31,6 +32,7 @@ export function DataTable<T>({
   actions?: (record: T) => ReactNode;
   footer?: ReactNode;
   scrollResetKey?: string;
+  showEmptyState?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -90,6 +92,24 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
+        {showEmptyState && records.length === 0 && (
+          <div className={styles.empty} role="status">
+            <svg
+              className={styles.emptyIcon}
+              viewBox="8 8 48 48"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M13 25 20 12h24l7 13v23a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4V25Z" />
+              <path d="M13 31h12a7 7 0 0 0 14 0h12" />
+            </svg>
+            <span>Данные отсутствуют</span>
+          </div>
+        )}
       </div>
       {footer && <footer className={styles.footer}>{footer}</footer>}
     </section>

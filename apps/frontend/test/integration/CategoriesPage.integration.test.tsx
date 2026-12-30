@@ -52,6 +52,7 @@ it('показывает категории и создаёт новую', async
     </Provider>,
   );
   expect(await screen.findByText('Не определено')).toBeInTheDocument();
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
   await userEvent.click(
     screen.getByRole('button', { name: 'Добавить категорию' }),
   );
@@ -157,6 +158,7 @@ it('показывает пустой список без уведомления
     </Provider>,
   );
   expect(await screen.findByText('Всего: 0')).toBeInTheDocument();
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
   await vi.waitFor(() =>
     expect(
       Object.values(store.getState().api.queries).some(
@@ -197,6 +199,10 @@ it('учитывает поиск и не повторяет системную 
   await userEvent.click(screen.getByRole('button', { name: '2' }));
   expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
   expect(screen.getByText('Категория 15')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Поиск'), 'несуществующая');
+  expect(screen.getByText('Данные отсутствуют')).toBeVisible();
+  await userEvent.clear(screen.getByLabelText('Поиск'));
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Поиск'), 'категория 20');
   expect(screen.queryByText('Не определено')).not.toBeInTheDocument();
   expect(screen.getByText('Категория 20')).toBeInTheDocument();
@@ -250,4 +256,36 @@ it('меняет число категорий в футере и возвращ
   await userEvent.selectOptions(selector, '50');
   expect(screen.getByText('Категория 48')).toBeInTheDocument();
   expect(screen.queryByText('Категория 49')).not.toBeInTheDocument();
+});
+it('не сообщает об отсутствии данных во время загрузки и при ошибке запроса', async () => {
+  let finishRequest!: (response: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishRequest = resolve;
+        }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('Загрузка…')).toBeInTheDocument();
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(finishRequest).toBeDefined());
+  finishRequest(Response.json({ message: 'Ошибка сервера' }, { status: 500 }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Не удалось загрузить категории',
+  );
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
 });

@@ -50,6 +50,11 @@ export function CategoriesPage({
             },
           ]}
           scrollResetKey={`${list.currentPage}:${list.pageSize}`}
+          showEmptyState={
+            categories.data !== undefined &&
+            !categories.isFetching &&
+            !categories.isError
+          }
           records={list.records}
           recordKey={(item) => item.id}
           headerAction={

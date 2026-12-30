@@ -58,6 +58,9 @@ export function DomainsPage({
       <DataTable
         title="Домены"
         scrollResetKey={`${page}:${limit}`}
+        showEmptyState={
+          domains.data !== undefined && !domains.isFetching && !domains.isError
+        }
         records={domains.data?.items ?? []}
         recordKey={(item) => item.id}
         headerAction={
