@@ -70,7 +70,7 @@
 }
 /* Reserve the header and distribute the remaining height over 15 rows. */
 .scroll tbody tr {
-  height: max(2rem, calc((100cqh - 2.5rem) / 15));
+  height: max(2rem, calc((100cqh - 2.5rem) / 15 - 1px));
 }
 .scroll th,
 .scroll td {
