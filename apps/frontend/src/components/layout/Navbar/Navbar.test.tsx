@@ -122,3 +122,50 @@ it('сохраняет анимацию выделения и не отключ�
   expect(declaration(ruleBody('.pulse'), 'animation')).toContain('nav-select');
   expect(cssText).not.toMatch(/\.pulse\s*\{[^}]*animation\s*:\s*none/);
 });
+
+it('показывает боковую полоску у активного пункта и перезапускает её анимацию по клику', async () => {
+  render(
+    <MantineProvider>
+      <MemoryRouter initialEntries={['/departments']}>
+        <Navbar opened={false} onClose={vi.fn()} role="ADMIN" />
+      </MemoryRouter>
+    </MantineProvider>,
+  );
+
+  const departments = screen.getByRole('link', { name: 'Подразделения' });
+  const domains = screen.getByRole('link', { name: 'Домены' });
+  const firstBar = within(departments).getByTestId('nav-selection-indicator');
+  expect(
+    within(domains).queryByTestId('nav-selection-indicator'),
+  ).not.toBeInTheDocument();
+
+  await userEvent.click(departments);
+  expect(within(departments).getByTestId('nav-selection-indicator')).not.toBe(
+    firstBar,
+  );
+
+  await userEvent.click(domains);
+  expect(
+    within(domains).getByTestId('nav-selection-indicator'),
+  ).toBeInTheDocument();
+  expect(
+    within(departments).queryByTestId('nav-selection-indicator'),
+  ).not.toBeInTheDocument();
+});
+
+it('задаёт тёмную боковую полоску слева с анимацией выдвижения', () => {
+  const bar = ruleBody('.indicator');
+  expect(declaration(bar, 'position')).toBe('absolute');
+  expect(declaration(bar, 'left')).toBe('0');
+  expect(declaration(bar, 'width')).toBeTruthy();
+  expect(declaration(bar, 'background-color')).toContain('blue-9');
+  expect(declaration(bar, 'animation')).toContain('nav-indicator');
+
+  const startFrame = cssText.match(
+    /@keyframes\s+nav-indicator[^{]*\{\s*from\s*\{([^}]*)\}/,
+  );
+  expect(startFrame).not.toBeNull();
+  expect(declaration(startFrame?.[1] ?? '', 'transform')).toContain(
+    'scaleY(0)',
+  );
+});

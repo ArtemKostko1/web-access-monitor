@@ -39,6 +39,25 @@
     opacity: 0;
   }
 }
+.indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--mantine-color-blue-9);
+  transform-origin: center;
+  pointer-events: none;
+  animation: nav-indicator 260ms ease-out;
+}
+@keyframes nav-indicator {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .link {
     transition: none;

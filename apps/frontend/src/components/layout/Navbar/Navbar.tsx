@@ -32,12 +32,20 @@ function NavigationLinks({
             {({ isActive }) => (
               <>
                 {isActive && (
-                  <span
-                    key={selectionRun}
-                    data-testid="nav-selection-pulse"
-                    aria-hidden="true"
-                    className={styles.pulse}
-                  />
+                  <>
+                    <span
+                      key={selectionRun}
+                      data-testid="nav-selection-pulse"
+                      aria-hidden="true"
+                      className={styles.pulse}
+                    />
+                    <span
+                      key={`bar-${selectionRun}`}
+                      data-testid="nav-selection-indicator"
+                      aria-hidden="true"
+                      className={styles.indicator}
+                    />
+                  </>
                 )}
                 {item.label}
               </>
