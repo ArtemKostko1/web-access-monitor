@@ -46,13 +46,17 @@ export class UsersController {
   @Get()
   @ApiOperation({
     summary: 'Получить список учётных записей',
-    description: 'Требуется роль ADMIN или ANALYST.',
+    description:
+      'Требуется роль ADMIN или ANALYST. Строка текущего сотрудника выводится первой на каждой странице, если подходит под фильтры.',
   })
   @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOkResponse({ type: UsersPageDto })
   @ApiBadRequestResponse()
-  list(@Query() query: ListUsersQuery) {
-    return this.users.listUsers(query);
+  list(
+    @Query() query: ListUsersQuery,
+    @Req() request: { user: { id: number } },
+  ) {
+    return this.users.listUsers(query, request.user.id);
   }
 
   @Post()

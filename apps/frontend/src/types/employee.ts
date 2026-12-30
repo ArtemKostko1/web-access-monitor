@@ -33,6 +33,7 @@ export interface EmployeesPageResult {
   total: number;
   page: number;
   pageSize: number;
+  pages: number;
 }
 
 export interface CreateEmployee {

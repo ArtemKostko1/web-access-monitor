@@ -84,4 +84,5 @@ export class UsersPageDto {
   @ApiProperty() total!: number;
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
+  @ApiProperty({ type: 'integer', minimum: 1 }) pages!: number;
 }

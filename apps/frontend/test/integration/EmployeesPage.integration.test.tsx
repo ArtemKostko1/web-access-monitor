@@ -405,3 +405,74 @@ it('пустая таблица не выводит ошибки справоч�
   ).toBeVisible();
   expect(screen.queryAllByText(/Не удалось загрузить/)).toHaveLength(0);
 });
+
+it('использует серверное число страниц и показывает свою строку первой на следующих страницах', async () => {
+  const self = {
+    id: 11,
+    fullName: 'Яснов Админ',
+    username: 'self_admin',
+    department: 'Отдел',
+    departmentId: 1,
+    role: 'ADMIN',
+    roleTitle: 'Администратор',
+    blocked: false,
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const other = {
+    ...self,
+    id: 22,
+    fullName: 'Абрамов Иван',
+    username: 'other_user',
+    role: 'EMPLOYEE',
+    roleTitle: 'Сотрудник',
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      const path = url.pathname;
+      if (path.endsWith('/auth/me'))
+        return Response.json({ id: 11, role: 'ADMIN' });
+      if (path.endsWith('/departments') || path.endsWith('/roles'))
+        return Response.json([]);
+      const page = Number(url.searchParams.get('page') ?? 1);
+      return Response.json({
+        items: page === 1 ? [self, other] : [self, other],
+        total: 30,
+        page,
+        pageSize: 15,
+        pages: 3,
+      });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <EmployeesPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup();
+  await screen.findByText('Яснов Админ');
+  expect(screen.getByRole('button', { name: '3' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: '2' }));
+  await vi.waitFor(() => {
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Яснов Админ');
+    expect(rows[2]).toHaveTextContent('Абрамов Иван');
+  });
+  const rows = screen.getAllByRole('row');
+  expect(
+    rows[1].querySelector('button[aria-label="Заблокировать"]'),
+  ).toBeNull();
+  expect(
+    rows[2].querySelector('button[aria-label="Заблокировать"]'),
+  ).not.toBeNull();
+});

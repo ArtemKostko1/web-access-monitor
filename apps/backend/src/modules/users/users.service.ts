@@ -194,8 +194,15 @@ export class UsersService {
     });
   }
 
-  /** Lists active employees with server-side filtering and pagination. */
-  async listUsers(query: ListUsersQuery): Promise<UsersPageDto> {
+  /**
+   * Lists active employees with server-side filtering and pagination, pinning the actor's own row first
+   * on every page when it matches the filters. `total` counts all matching employees once, while pinned
+   * pages hold up to `pageSize - 1` other employees so each page stays within `pageSize`.
+   */
+  async listUsers(
+    query: ListUsersQuery,
+    actorId: number,
+  ): Promise<UsersPageDto> {
     const {
       page,
       pageSize,
@@ -236,22 +243,36 @@ export class UsersService {
         : sortBy === 'role'
           ? { role: { title: order } }
           : { [sortBy]: order };
-    const [users, total] = await this.db.$transaction([
-      this.db.user.findMany({
-        where,
-        select: {
-          ...publicUser,
-          role: { select: { code: true, title: true } },
-          departmentId: true,
-          department: { select: { name: true } },
-          createdAt: true,
-        },
+    const select = {
+      ...publicUser,
+      role: { select: { code: true, title: true } },
+      departmentId: true,
+      department: { select: { name: true } },
+      createdAt: true,
+    } as const;
+    const { users, total, pages } = await this.db.$transaction(async (tx) => {
+      const self = await tx.user.findFirst({
+        where: { AND: [where, { id: actorId }] },
+        select,
+      });
+      const othersWhere: Prisma.UserWhereInput = self
+        ? { AND: [where, { id: { not: actorId } }] }
+        : where;
+      const othersPageSize = self ? Math.max(1, pageSize - 1) : pageSize;
+      const others = await tx.user.findMany({
+        where: othersWhere,
+        select,
         orderBy: [orderBy, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.db.user.count({ where }),
-    ]);
+        skip: (page - 1) * othersPageSize,
+        take: othersPageSize,
+      });
+      const othersTotal = await tx.user.count({ where: othersWhere });
+      return {
+        users: self ? [self, ...others] : others,
+        total: othersTotal + (self ? 1 : 0),
+        pages: Math.max(1, Math.ceil(othersTotal / othersPageSize)),
+      };
+    });
     return {
       items: users.map((user) => ({
         ...toUserDto(user),
@@ -263,6 +284,7 @@ export class UsersService {
       total,
       page,
       pageSize,
+      pages,
     };
   }
 }

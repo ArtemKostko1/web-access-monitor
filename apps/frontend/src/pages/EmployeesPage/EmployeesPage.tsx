@@ -90,7 +90,9 @@ export function EmployeesPage({
       new Date(x.createdAt).toLocaleDateString('ru-RU'),
     ),
   ];
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
+  const pages =
+    data?.pages ??
+    Math.max(1, Math.ceil((data?.total ?? 0) / query.pageSize));
   return (
     <div className={styles.page}>
       {registering && role === 'ADMIN' && (

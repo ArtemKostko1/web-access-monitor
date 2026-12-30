@@ -331,7 +331,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "Требуется роль ADMIN или ANALYST.",
+        "description": "Требуется роль ADMIN или ANALYST. Строка текущего сотрудника выводится первой на каждой странице, если подходит под фильтры.",
         "operationId": "UsersController_list",
         "parameters": [
           {
@@ -1661,13 +1661,18 @@
           },
           "pageSize": {
             "type": "number"
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
           "items",
           "total",
           "page",
-          "pageSize"
+          "pageSize",
+          "pages"
         ]
       },
       "CreateUserDto": {
