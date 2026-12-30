@@ -18,6 +18,7 @@ import styles from './EmployeesPage.module.css';
 import { RegistrationModal } from '../../components/RegistrationModal/RegistrationModal';
 import { EditEmployeeModal } from '../../components/EditEmployeeModal/EditEmployeeModal';
 import { BlockEmployeeModal } from '../../components/BlockEmployeeModal/BlockEmployeeModal';
+import { DeleteEmployeeModal } from '../../components/DeleteEmployeeModal/DeleteEmployeeModal';
 import { TableActions } from '../../components/ui/TableActions/TableActions';
 
 export function EmployeesPage({
@@ -30,6 +31,7 @@ export function EmployeesPage({
   const [registering, setRegistering] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [blocking, setBlocking] = useState<Employee | null>(null);
+  const [deleting, setDeleting] = useState<Employee | null>(null);
   const [created, setCreated] = useState(false);
   const account = useCurrentAccountQuery(
     role === 'ADMIN' ? accessToken : skipToken,
@@ -45,6 +47,19 @@ export function EmployeesPage({
     params: query,
     accessToken,
   });
+  const refreshAfterRemoval = async () => {
+    const refreshed = (await refetch()).data;
+    if (
+      refreshed &&
+      query.page > 1 &&
+      refreshed.items.length === 0 &&
+      refreshed.total > 0
+    ) {
+      setQuery((current) =>
+        current.page > 1 ? { ...current, page: current.page - 1 } : current,
+      );
+    }
+  };
   useTableLoadError(isError, 'Не удалось загрузить список сотрудников');
   const departments = useDepartmentsQuery(accessToken);
   const roles = useRolesQuery(accessToken);
@@ -123,6 +138,14 @@ export function EmployeesPage({
           onClose={() => setBlocking(null)}
         />
       )}
+      {deleting && role === 'ADMIN' && (
+        <DeleteEmployeeModal
+          employee={deleting}
+          accessToken={accessToken}
+          onClose={() => setDeleting(null)}
+          onListChanged={refreshAfterRemoval}
+        />
+      )}
       <DataTable
         rowClassName={(item) => (item.blocked ? styles.blockedRow : undefined)}
         title="Сотрудники"
@@ -144,6 +167,7 @@ export function EmployeesPage({
                     onToggleBlock={
                       isOwnRow ? undefined : () => setBlocking(item)
                     }
+                    onDelete={isOwnRow ? undefined : () => setDeleting(item)}
                     blocked={item.blocked}
                     blockDisabled={blockPending && blocking?.id === item.id}
                   />

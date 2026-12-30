@@ -151,7 +151,7 @@ it('показывает кнопку блокировки только на ч�
   const labels = within(otherRow)
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label'));
-  expect(labels).toEqual(['Изменить', 'Заблокировать']);
+  expect(labels).toEqual(['Изменить', 'Заблокировать', 'Удалить']);
   expect(
     within(otherRow).getByRole('button', { name: 'Заблокировать' }),
   ).toHaveAttribute('title', 'Заблокировать');

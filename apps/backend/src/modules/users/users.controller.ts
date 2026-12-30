@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
@@ -15,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -124,5 +127,31 @@ export class UsersController {
     @Req() request: { user: { id: number } },
   ) {
     return this.users.setBlocked(id, dto.blocked, request.user.id);
+  }
+
+  /** Soft-deletes an employee for ADMIN, revoking refresh sessions and preserving history and username. Rejects self-delete and removing the last active admin with 409. */
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiParam({
+    name: 'id',
+    schema: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  })
+  @ApiOperation({
+    summary: 'Удалить сотрудника',
+    description:
+      'Требуется роль ADMIN. Мягко удаляет сотрудника: исключает из списка действующих и прекращает доступ к системе с сохранением исторических и аналитических данных. Логин остаётся занятым. Самоудаление и удаление последнего активного администратора запрещены.',
+  })
+  @ApiNoContentResponse({ description: 'Сотрудник удалён' })
+  @ApiBadRequestResponse({ description: 'Некорректный идентификатор сотрудника' })
+  @ApiNotFoundResponse({ description: 'Сотрудник не найден' })
+  @ApiConflictResponse({
+    description:
+      'Нельзя удалить собственную учётную запись или нельзя удалить, заблокировать или понизить роль последнего активного администратора',
+  })
+  delete(
+    @Param('id', ParseIntPipe, UserIdPipe) id: number,
+    @Req() request: { user: { id: number } },
+  ) {
+    return this.users.deleteUser(id, request.user.id);
   }
 }

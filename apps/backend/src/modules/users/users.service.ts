@@ -181,6 +181,25 @@ export class UsersService {
     });
   }
 
+  /** Soft-deletes an active employee, guarding self-delete and the last active admin, and revoking refresh sessions. */
+  async deleteUser(id: number, actorId: number): Promise<void> {
+    await this.db.$transaction(async (tx) => {
+      const activeAdmins = await this.lockActiveAdmins(tx);
+      const target = await this.lockTargetUser(tx, id);
+      if (id === actorId)
+        throw new ConflictException(
+          'Нельзя удалить собственную учётную запись',
+        );
+      this.assertNotLastActiveAdmin(activeAdmins, target);
+      await tx.user.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+        select: { id: true },
+      });
+      await tx.refreshSession.deleteMany({ where: { userId: id } });
+    });
+  }
+
   /** Lists available role codes with their display names. */
   listRoles() {
     return this.db.role.findMany({

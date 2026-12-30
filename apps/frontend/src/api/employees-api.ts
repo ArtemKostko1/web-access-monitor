@@ -59,6 +59,18 @@ const employeesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
     }),
+    deleteEmployee: builder.mutation<
+      void,
+      { id: number; accessToken: string }
+    >({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ accessToken, id }) => ({
+        url: `users/${id}`,
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : ['Employees']),
+    }),
   }),
 });
 export const {
@@ -66,4 +78,5 @@ export const {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useSetEmployeeBlockedMutation,
+  useDeleteEmployeeMutation,
 } = employeesApi;
