@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   ActionIcon,
   Button,
@@ -8,19 +8,19 @@ import {
   Stack,
   Text,
   TextInput,
-} from "@mantine/core";
-import { notifications } from "@mantine/notifications";
-import { useCategoriesQuery } from "../../api/categories-api";
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useCategoriesQuery } from '../../api/categories-api';
 import {
   useDeleteDomainMutation,
   useDomainsQuery,
   useSaveDomainMutation,
   type Domain,
-} from "../../api/domains-api";
-import { DataTable } from "../../components/ui/DataTable/DataTable";
-import { useTableLoadError } from "../../hooks/useTableLoadError";
-import { TablePagination } from "../../components/ui/TablePagination/TablePagination";
-import styles from "./DomainsPage.module.css";
+} from '../../api/domains-api';
+import { DataTable } from '../../components/ui/DataTable/DataTable';
+import { useTableLoadError } from '../../hooks/useTableLoadError';
+import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
+import styles from './DomainsPage.module.css';
 
 /** Displays the domain directory and exposes mutations only to administrators. */
 export function DomainsPage({
@@ -30,10 +30,10 @@ export function DomainsPage({
   accessToken: string;
   role?: string;
 }) {
-  const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [sort, setSort] = useState("name");
-  const [direction, setDirection] = useState("asc");
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [sort, setSort] = useState('name');
+  const [direction, setDirection] = useState('asc');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [editing, setEditing] = useState<Domain | null | undefined>();
@@ -60,12 +60,12 @@ export function DomainsPage({
   const records = domains.data?.items ?? [];
   useTableLoadError(
     domains.isError && records.length > 0,
-    "Не удалось загрузить домены",
+    'Не удалось загрузить домены',
   );
   const [save] = useSaveDomainMutation();
   const [remove] = useDeleteDomainMutation();
   const toggle = (field: string) => {
-    setDirection(sort === field && direction === "asc" ? "desc" : "asc");
+    setDirection(sort === field && direction === 'asc' ? 'desc' : 'asc');
     setSort(field);
     setPage(1);
   };
@@ -78,20 +78,20 @@ export function DomainsPage({
         records={records}
         recordKey={(item) => item.id}
         headerAction={
-          role === "ADMIN" && (
+          role === 'ADMIN' && (
             <Button onClick={() => setEditing(null)}>Добавить домен</Button>
           )
         }
         columns={[
           {
-            key: "name",
-            title: "Домен",
+            key: 'name',
+            title: 'Домен',
             render: (item) => (
               <>
                 {item.category.isSystem && (
                   <span
                     aria-label="Не определено"
-                    style={{ color: "#e5a000", marginRight: 8 }}
+                    style={{ color: '#e5a000', marginRight: 8 }}
                   >
                     ●
                   </span>
@@ -99,17 +99,17 @@ export function DomainsPage({
                 {item.name}
               </>
             ),
-            onSort: () => toggle("name"),
+            onSort: () => toggle('name'),
             sortDirection:
-              sort === "name" ? (direction as "asc" | "desc") : undefined,
+              sort === 'name' ? (direction as 'asc' | 'desc') : undefined,
           },
           {
-            key: "category",
-            title: "Категория",
+            key: 'category',
+            title: 'Категория',
             render: (item) => item.category.name,
-            onSort: () => toggle("category"),
+            onSort: () => toggle('category'),
             sortDirection:
-              sort === "category" ? (direction as "asc" | "desc") : undefined,
+              sort === 'category' ? (direction as 'asc' | 'desc') : undefined,
           },
         ]}
         tools={
@@ -130,7 +130,7 @@ export function DomainsPage({
                 setPage(1);
               }}
               data={[
-                { value: "", label: "Все" },
+                { value: '', label: 'Все' },
                 ...(categories.data ?? []).map((c) => ({
                   value: String(c.id),
                   label: c.name,
@@ -140,7 +140,7 @@ export function DomainsPage({
           </div>
         }
         actions={
-          role === "ADMIN"
+          role === 'ADMIN'
             ? (item) => (
                 <Group gap={0}>
                   <ActionIcon
@@ -208,11 +208,11 @@ export function DomainsPage({
               try {
                 await remove({ token: accessToken, id: removing.id }).unwrap();
                 setRemoving(null);
-                notifications.show({ message: "Домен удалён", color: "green" });
+                notifications.show({ message: 'Домен удалён', color: 'green' });
               } catch {
                 notifications.show({
-                  message: "Не удалось удалить домен",
-                  color: "red",
+                  message: 'Не удалось удалить домен',
+                  color: 'red',
                 });
               }
             }}
@@ -235,21 +235,21 @@ function DomainForm({
   onClose: () => void;
   save: (name: string, category: string) => Promise<unknown>;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
+  const [name, setName] = useState(initial?.name ?? '');
   const [category, setCategory] = useState(
-    initial && !initial.category.isSystem ? String(initial.category.id) : "",
+    initial && !initial.category.isSystem ? String(initial.category.id) : '',
   );
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const close = () => {
     if (loading) return;
     if (
-      name !== (initial?.name ?? "") ||
+      name !== (initial?.name ?? '') ||
       category !==
         (initial && !initial.category.isSystem
           ? String(initial.category.id)
-          : "")
+          : '')
     )
       setConfirm(true);
     else onClose();
@@ -260,7 +260,7 @@ function DomainForm({
         stackId="domain-form"
         opened
         onClose={close}
-        title={initial ? "Изменить домен" : "Новый домен"}
+        title={initial ? 'Изменить домен' : 'Новый домен'}
         centered
       >
         <form
@@ -271,25 +271,25 @@ function DomainForm({
               await save(name, category);
               onClose();
               notifications.show({
-                message: initial ? "Домен изменён" : "Домен создан",
-                color: "green",
+                message: initial ? 'Домен изменён' : 'Домен создан',
+                color: 'green',
               });
             } catch (failure) {
               const data =
-                typeof failure === "object" &&
+                typeof failure === 'object' &&
                 failure !== null &&
-                "data" in failure
+                'data' in failure
                   ? failure.data
                   : undefined;
               const message =
-                typeof data === "object" &&
+                typeof data === 'object' &&
                 data !== null &&
-                "message" in data &&
-                typeof data.message === "string"
+                'message' in data &&
+                typeof data.message === 'string'
                   ? data.message
-                  : "Не удалось сохранить домен";
+                  : 'Не удалось сохранить домен';
               setError(message);
-              notifications.show({ message, color: "red" });
+              notifications.show({ message, color: 'red' });
             } finally {
               setLoading(false);
             }
@@ -301,7 +301,7 @@ function DomainForm({
               value={name}
               onChange={(e) => {
                 setName(e.currentTarget.value);
-                setError("");
+                setError('');
               }}
               error={error}
               required
@@ -311,7 +311,7 @@ function DomainForm({
               value={category}
               onChange={(e) => setCategory(e.currentTarget.value)}
               data={[
-                { value: "", label: "Не определено" },
+                { value: '', label: 'Не определено' },
                 ...categories
                   .filter((c) => !c.isSystem)
                   .map((c) => ({ value: String(c.id), label: c.name })),

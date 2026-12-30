@@ -1,22 +1,22 @@
 // @vitest-environment jsdom
-import "@testing-library/jest-dom/vitest";
-import { MantineProvider } from "@mantine/core";
-import { Notifications } from "@mantine/notifications";
-import { configureStore } from "@reduxjs/toolkit";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { afterEach, expect, it, vi } from "vitest";
-import { baseApi } from "../../src/api/base-api";
-import { DomainsPage } from "../../src/pages/DomainsPage/DomainsPage";
+import '@testing-library/jest-dom/vitest';
+import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
+import { configureStore } from '@reduxjs/toolkit';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { afterEach, expect, it, vi } from 'vitest';
+import { baseApi } from '../../src/api/base-api';
+import { DomainsPage } from '../../src/pages/DomainsPage/DomainsPage';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-it("создаёт домен и обновляет список", async () => {
+it('создаёт домен и обновляет список', async () => {
   vi.stubGlobal(
-    "ResizeObserver",
+    'ResizeObserver',
     class {
       observe() {}
       unobserve() {}
@@ -25,19 +25,19 @@ it("создаёт домен и обновляет список", async () => {
   );
   let items: unknown[] = [];
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (request: Request) => {
-      if (request.url.includes("/categories"))
+      if (request.url.includes('/categories'))
         return Response.json([
-          { id: 1, name: "Не определено", isSystem: true },
+          { id: 1, name: 'Не определено', isSystem: true },
         ]);
-      if (request.method === "POST") {
+      if (request.method === 'POST') {
         const body = (await request.json()) as { name: string };
         items = [
           {
             id: 1,
             name: body.name,
-            category: { id: 1, name: "Не определено", isSystem: true },
+            category: { id: 1, name: 'Не определено', isSystem: true },
           },
         ];
         return Response.json(items[0], { status: 201 });
@@ -57,19 +57,19 @@ it("создаёт домен и обновляет список", async () => {
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByText("Данные отсутствуют")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Добавить домен" }));
+  expect(await screen.findByText('Данные отсутствуют')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить домен' }));
   await userEvent.type(
-    await screen.findByRole("textbox", { name: /Домен/ }),
-    "example.com",
+    await screen.findByRole('textbox', { name: /Домен/ }),
+    'example.com',
   );
-  await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
-  expect(await screen.findByText("example.com")).toBeInTheDocument();
-  expect(screen.queryByText("Данные отсутствуют")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(await screen.findByText('example.com')).toBeInTheDocument();
+  expect(screen.queryByText('Данные отсутствуют')).not.toBeInTheDocument();
 });
-it("аналитик видит список и фильтрует домены, но не может изменять их", async () => {
+it('аналитик видит список и фильтрует домены, но не может изменять их', async () => {
   vi.stubGlobal(
-    "ResizeObserver",
+    'ResizeObserver',
     class {
       observe() {}
       unobserve() {}
@@ -77,23 +77,23 @@ it("аналитик видит список и фильтрует домены,
     },
   );
   const fetcher = vi.fn(async (request: Request) =>
-    request.url.includes("/categories")
+    request.url.includes('/categories')
       ? Response.json([
-          { id: 1, name: "Не определено", isSystem: true },
-          { id: 2, name: "Новости", isSystem: false },
+          { id: 1, name: 'Не определено', isSystem: true },
+          { id: 2, name: 'Новости', isSystem: false },
         ])
       : Response.json({
           items: [
             {
               id: 3,
-              name: "example.com",
-              category: { id: 1, name: "Не определено", isSystem: true },
+              name: 'example.com',
+              category: { id: 1, name: 'Не определено', isSystem: true },
             },
           ],
           total: 1,
         }),
   );
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal('fetch', fetcher);
   const store = configureStore({
     reducer: { [baseApi.reducerPath]: baseApi.reducer },
     middleware: (getDefaultMiddleware) =>
@@ -106,21 +106,21 @@ it("аналитик видит список и фильтрует домены,
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByText("example.com")).toBeInTheDocument();
-  expect(screen.getByLabelText("Не определено")).toBeInTheDocument();
+  expect(await screen.findByText('example.com')).toBeInTheDocument();
+  expect(screen.getByLabelText('Не определено')).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Добавить домен" }),
+    screen.queryByRole('button', { name: 'Добавить домен' }),
   ).not.toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText("Категория"), "2");
+  await userEvent.selectOptions(screen.getByLabelText('Категория'), '2');
   expect(
     fetcher.mock.calls.some(([request]) =>
-      request.url.includes("categoryId=2"),
+      request.url.includes('categoryId=2'),
     ),
   ).toBe(true);
 });
-it("показывает категорию дубликата и сохраняет изменённую форму", async () => {
+it('показывает категорию дубликата и сохраняет изменённую форму', async () => {
   vi.stubGlobal(
-    "ResizeObserver",
+    'ResizeObserver',
     class {
       observe() {}
       unobserve() {}
@@ -128,15 +128,15 @@ it("показывает категорию дубликата и сохраня
     },
   );
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (request: Request) =>
-      request.method === "POST"
+      request.method === 'POST'
         ? Response.json(
-            { message: "Домен уже существует. Категория: Новости" },
+            { message: 'Домен уже существует. Категория: Новости' },
             { status: 409 },
           )
-        : request.url.includes("/categories")
-          ? Response.json([{ id: 1, name: "Не определено", isSystem: true }])
+        : request.url.includes('/categories')
+          ? Response.json([{ id: 1, name: 'Не определено', isSystem: true }])
           : Response.json({ items: [], total: 0 }),
     ),
   );
@@ -152,23 +152,23 @@ it("показывает категорию дубликата и сохраня
       </MantineProvider>
     </Provider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Добавить домен" }));
-  const field = await screen.findByRole("textbox", { name: /Домен/ });
-  await userEvent.type(field, "example.com");
-  await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить домен' }));
+  const field = await screen.findByRole('textbox', { name: /Домен/ });
+  await userEvent.type(field, 'example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
   expect(
-    await screen.findByText("Домен уже существует. Категория: Новости"),
+    await screen.findByText('Домен уже существует. Категория: Новости'),
   ).toBeInTheDocument();
-  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard('{Escape}');
   expect(
-    await screen.findByText("Выйти без сохранения изменений?"),
+    await screen.findByText('Выйти без сохранения изменений?'),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Остаться" }));
-  expect(field).toHaveValue("example.com");
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(field).toHaveValue('example.com');
 });
-it("выбирает число доменов в футере и возвращается на первую страницу", async () => {
+it('выбирает число доменов в футере и возвращается на первую страницу', async () => {
   vi.stubGlobal(
-    "ResizeObserver",
+    'ResizeObserver',
     class {
       observe() {}
       unobserve() {}
@@ -177,18 +177,18 @@ it("выбирает число доменов в футере и возвращ
   );
   const requests: URL[] = [];
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (request: Request) => {
       const url = new URL(request.url);
-      if (url.pathname.endsWith("/categories")) return Response.json([]);
+      if (url.pathname.endsWith('/categories')) return Response.json([]);
       requests.push(url);
       return Response.json({
         items: Array.from(
-          { length: Number(url.searchParams.get("limit")) },
+          { length: Number(url.searchParams.get('limit')) },
           (_, index) => ({
             id: index + 1,
             name: `domain${index}.example`,
-            category: { id: 2, name: "Новости", isSystem: false },
+            category: { id: 2, name: 'Новости', isSystem: false },
           }),
         ),
         total: 100,
@@ -207,41 +207,41 @@ it("выбирает число доменов в футере и возвращ
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByLabelText("На странице")).toHaveValue("15");
-  expect(await screen.findByText("domain14.example")).toBeInTheDocument();
-  expect(screen.queryByText("domain15.example")).not.toBeInTheDocument();
+  expect(await screen.findByLabelText('На странице')).toHaveValue('15');
+  expect(await screen.findByText('domain14.example')).toBeInTheDocument();
+  expect(screen.queryByText('domain15.example')).not.toBeInTheDocument();
   await vi.waitFor(() =>
-    expect(requests[0]?.searchParams.get("limit")).toBe("15"),
+    expect(requests[0]?.searchParams.get('limit')).toBe('15'),
   );
-  await userEvent.click(await screen.findByRole("button", { name: "2" }));
+  await userEvent.click(await screen.findByRole('button', { name: '2' }));
   await vi.waitFor(() =>
-    expect(requests.at(-1)?.searchParams.get("page")).toBe("2"),
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
   );
-  const selector = screen.getByLabelText("На странице");
-  expect(selector.closest("footer")).not.toBeNull();
-  const scroll = screen.getByRole("table").parentElement!;
+  const selector = screen.getByLabelText('На странице');
+  expect(selector.closest('footer')).not.toBeNull();
+  const scroll = screen.getByRole('table').parentElement!;
   scroll.scrollTop = 100;
-  await userEvent.selectOptions(selector, "25");
+  await userEvent.selectOptions(selector, '25');
   expect(scroll.scrollTop).toBe(0);
   await vi.waitFor(() => {
-    expect(requests.at(-1)?.searchParams.get("limit")).toBe("25");
-    expect(requests.at(-1)?.searchParams.get("page")).toBe("1");
+    expect(requests.at(-1)?.searchParams.get('limit')).toBe('25');
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
   });
-  expect(await screen.findByText("domain24.example")).toBeInTheDocument();
-  await userEvent.selectOptions(selector, "15");
-  expect(selector).toHaveValue("15");
+  expect(await screen.findByText('domain24.example')).toBeInTheDocument();
+  await userEvent.selectOptions(selector, '15');
+  expect(selector).toHaveValue('15');
   await vi.waitFor(() =>
-    expect(screen.queryByText("domain15.example")).not.toBeInTheDocument(),
+    expect(screen.queryByText('domain15.example')).not.toBeInTheDocument(),
   );
 });
 
-it("показывает пустую таблицу без уведомления, если домены не получены", async () => {
+it('показывает пустую таблицу без уведомления, если домены не получены', async () => {
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (request: Request) =>
-      request.url.includes("/categories")
+      request.url.includes('/categories')
         ? Response.json([])
-        : Response.json({ message: "Ошибка сервера" }, { status: 500 }),
+        : Response.json({ message: 'Ошибка сервера' }, { status: 500 }),
     ),
   );
   const store = configureStore({
@@ -257,40 +257,40 @@ it("показывает пустую таблицу без уведомлени
       </MantineProvider>
     </Provider>,
   );
-  const message = await screen.findByText("Данные отсутствуют");
+  const message = await screen.findByText('Данные отсутствуют');
   expect(message).toBeVisible();
   expect(
-    message.closest('[role="status"]')?.querySelector("svg"),
+    message.closest('[role="status"]')?.querySelector('svg'),
   ).toBeVisible();
   expect(
-    screen.queryByText("Не удалось загрузить домены"),
+    screen.queryByText('Не удалось загрузить домены'),
   ).not.toBeInTheDocument();
 });
 
-it("после удаления последнего домена переходит на предыдущую страницу", async () => {
+it('после удаления последнего домена переходит на предыдущую страницу', async () => {
   vi.stubGlobal(
-    "ResizeObserver",
+    'ResizeObserver',
     class {
       observe() {}
       unobserve() {}
       disconnect() {}
     },
   );
-  const category = { id: 1, name: "Не определено", isSystem: true };
+  const category = { id: 1, name: 'Не определено', isSystem: true };
   let items = Array.from({ length: 16 }, (_, index) => ({
     id: index + 1,
     name: `domain${index + 1}.com`,
     category,
   }));
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (request: Request) => {
-      if (request.url.includes("/categories")) return Response.json([category]);
-      if (request.method === "DELETE") {
+      if (request.url.includes('/categories')) return Response.json([category]);
+      if (request.method === 'DELETE') {
         items = items.filter((item) => item.id !== 16);
         return new Response(null, { status: 204 });
       }
-      const page = Number(new URL(request.url).searchParams.get("page"));
+      const page = Number(new URL(request.url).searchParams.get('page'));
       return Response.json({
         items: items.slice((page - 1) * 15, page * 15),
         total: items.length,
@@ -309,12 +309,12 @@ it("после удаления последнего домена переход
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByText("domain1.com")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "2" }));
-  expect(await screen.findByText("domain16.com")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Удалить" }));
+  expect(await screen.findByText('domain1.com')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: '2' }));
+  expect(await screen.findByText('domain16.com')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить' }));
   await userEvent.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: "Удалить" }),
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }),
   );
-  expect(await screen.findByText("domain1.com")).toBeVisible();
+  expect(await screen.findByText('domain1.com')).toBeVisible();
 });
