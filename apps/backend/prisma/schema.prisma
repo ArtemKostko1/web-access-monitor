@@ -83,5 +83,18 @@ model ResourceCategory {
   isSystem Boolean @default(false)
   deletedAt DateTime?
 
+  domains ResourceDomain[]
+
   @@map("resource_categories")
+}
+
+model ResourceDomain {
+  id Int @id @default(autoincrement())
+  name String
+  displayName String
+  categoryId Int
+  category ResourceCategory @relation(fields: [categoryId], references: [id])
+  deletedAt DateTime?
+
+  @@map("resource_domains")
 }

@@ -637,6 +637,156 @@ paths:
       security: *a13
       summary: Переименовать категорию
       tags: *a14
+  /api/domains:
+    get:
+      description: Требуется ADMIN или ANALYST.
+      operationId: DomainsController_list
+      parameters:
+        - name: search
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: categoryId
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            type: integer
+        - name: sort
+          required: false
+          in: query
+          schema:
+            default: name
+            type: string
+            enum:
+              - name
+              - category
+        - name: direction
+          required: false
+          in: query
+          schema:
+            default: asc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            default: 10
+            type: number
+            enum:
+              - 10
+              - 25
+              - 50
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainListDto"
+        "400":
+          description: ""
+        "401": &a15
+          description: ""
+        "403": &a16
+          description: ""
+      security: &a17
+        - access-token: []
+      summary: Получить домены
+      tags: &a18
+        - Домены
+    post:
+      description: Требуется ADMIN.
+      operationId: DomainsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDomainDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainDto"
+        "400":
+          description: ""
+        "401": *a15
+        "403": *a16
+        "409":
+          description: Домен уже существует; сообщение содержит категорию
+      security: *a17
+      summary: Создать домен
+      tags: *a18
+  /api/domains/{id}:
+    patch:
+      description: Требуется ADMIN.
+      operationId: DomainsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDomainDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DomainDto"
+        "400":
+          description: ""
+        "401": *a15
+        "403": *a16
+        "404":
+          description: ""
+        "409":
+          description: ""
+      security: *a17
+      summary: Изменить домен
+      tags: *a18
+    delete:
+      description: Требуется ADMIN. Удаление мягкое.
+      operationId: DomainsController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: ""
+        "401": *a15
+        "403": *a16
+        "404":
+          description: ""
+      security: *a17
+      summary: Удалить домен
+      tags: *a18
 info:
   title: Web Access Monitor API
   description: Серверный API мониторинга и ограничения доступа
@@ -955,5 +1105,41 @@ components:
           type: string
           example: Новости
           description: Непустое название в одну строку
+      required:
+        - name
+    DomainDto:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/CategoryDto"
+      required:
+        - id
+        - name
+        - category
+    DomainListDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DomainDto"
+        total:
+          type: integer
+      required:
+        - items
+        - total
+    SaveDomainDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Домен или URL HTTP/HTTPS
+        categoryId:
+          type: integer
+          minimum: 1
       required:
         - name

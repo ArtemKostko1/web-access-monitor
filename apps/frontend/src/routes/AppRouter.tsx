@@ -1,3 +1,4 @@
+import { DomainsPage } from '../pages/DomainsPage/DomainsPage';
 import { useState } from 'react';
 import { sessionId } from '../utils/session-coordination';
 import { skipToken } from '@reduxjs/toolkit/query';
@@ -169,6 +170,17 @@ export function AppRouter({
               roleStatus ??
               (showEmployees && accessToken ? (
                 <CategoriesPage accessToken={accessToken} role={role} />
+              ) : (
+                <Navigate to={paths.root} replace />
+              ))
+            }
+          />
+          <Route
+            path={paths.domains}
+            element={
+              roleStatus ??
+              (showEmployees && accessToken ? (
+                <DomainsPage accessToken={accessToken} role={role} />
               ) : (
                 <Navigate to={paths.root} replace />
               ))

@@ -19,6 +19,9 @@ export const baseApi = createApi({
     if (
       api.endpoint !== 'login' &&
       api.endpoint !== 'createEmployee' &&
+      api.endpoint !== 'domains' &&
+      api.endpoint !== 'saveDomain' &&
+      api.endpoint !== 'deleteDomain' &&
       api.endpoint !== 'categories' &&
       api.endpoint !== 'createCategory' &&
       api.endpoint !== 'updateCategory' &&
@@ -36,6 +39,6 @@ export const baseApi = createApi({
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;
   },
-  tagTypes: ['Employees', 'Departments', 'Categories'],
+  tagTypes: ['Employees', 'Departments', 'Categories', 'Domains'],
   endpoints: () => ({}),
 });

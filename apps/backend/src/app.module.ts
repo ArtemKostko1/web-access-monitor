@@ -1,3 +1,4 @@
+import { DomainsModule } from './modules/domains/domains.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { DepartmentsModule } from './modules/departments/departments.module.js';
 import { Module } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { DatabaseModule } from './modules/prisma/database.module.js';
     UsersModule,
     DepartmentsModule,
     CategoriesModule,
+    DomainsModule,
   ],
 })
 export class AppModule {}

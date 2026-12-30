@@ -1,0 +1,282 @@
+import 'reflect-metadata';
+import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { hashSync } from 'bcryptjs';
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+
+const container = `wam-test-${randomBytes(8).toString('hex')}`;
+const secret = 'integration-test-secret-at-least-32-characters';
+let app;
+let base;
+let started = false;
+
+function docker(args, options = {}) {
+  return execFileSync('docker', args, { encoding: 'utf8', ...options });
+}
+
+async function request(
+  path,
+  { method = 'GET', body, token, cookie, csrf = true } = {},
+) {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { cookie: cookie.split(';')[0] } : {}),
+      ...(csrf ? { 'x-requested-with': 'XMLHttpRequest' } : {}),
+    },
+    body: body && JSON.stringify(body),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: text && JSON.parse(text),
+    cookie: response.headers.get('set-cookie'),
+  };
+}
+
+async function login(username = 'admin', password = 'password123') {
+  return request('/auth/login', {
+    method: 'POST',
+    body: { username, password },
+  });
+}
+
+describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
+  before(async () => {
+    docker(
+      [
+        'run',
+        '--rm',
+        '-d',
+        '--name',
+        container,
+        '-p',
+        '127.0.0.1::5432',
+        '-e',
+        'POSTGRES_PASSWORD=test_password',
+        '-e',
+        'POSTGRES_DB=auth_test',
+        'postgres:17-bookworm',
+      ],
+      { stdio: 'pipe' },
+    );
+    started = true;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        docker(
+          [
+            'exec',
+            container,
+            'pg_isready',
+            '-U',
+            'postgres',
+            '-d',
+            'auth_test',
+          ],
+          { stdio: 'pipe' },
+        );
+        break;
+      } catch (error) {
+        if (attempt === 59) throw error;
+        await delay(500);
+      }
+    }
+    const port = docker(['port', container, '5432']).trim().split(':').at(-1);
+    process.env.DATABASE_URL = `postgresql://postgres:test_password@127.0.0.1:${port}/auth_test`;
+    process.env.JWT_SECRET = secret;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        execFileSync(
+          process.execPath,
+          [resolve('node_modules/prisma/build/index.js'), 'migrate', 'deploy'],
+          {
+            env: process.env,
+            stdio: 'pipe',
+          },
+        );
+        break;
+      } catch (error) {
+        if (attempt === 5) throw error;
+        await delay(1000);
+      }
+    }
+    const passwordHash = hashSync('password123', 4);
+    const sql = `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt")
+      SELECT 'admin', 'admin', '${passwordHash}', "id", 1, now() FROM "Role" WHERE "code" = 'ADMIN';`;
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: sql,
+        stdio: 'pipe',
+      },
+    );
+    const { AppModule } = await import('../../dist/app.module.js');
+    app = await NestFactory.create(AppModule, { logger: false });
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.listen(0, '127.0.0.1');
+    base = `${await app.getUrl()}/api`;
+  });
+
+  after(async () => {
+    try {
+      await app?.close();
+    } finally {
+      if (started) docker(['rm', '-f', container], { stdio: 'pipe' });
+    }
+  });
+  it('normalizes domains and rejects concurrent duplicates', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name) =>
+      request('/domains', { method: 'POST', token, body: { name } });
+    const results = await Promise.all([
+      create('https://www.Example.com:443/path?q=1'),
+      create('example.com'),
+    ]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const list = await request('/domains', { token });
+    assert.equal(list.status, 200);
+    assert.equal(list.body.items[0].name, 'example.com');
+  });
+  it('validates, filters, edits and soft deletes domains', async () => {
+    const token = (await login()).body.accessToken;
+    const create = (name, categoryId) =>
+      request('/domains', {
+        method: 'POST',
+        token,
+        body: { name, ...(categoryId && { categoryId }) },
+      });
+    for (const name of [
+      'localhost',
+      '127.0.0.1',
+      'ftp://example.com',
+      'https://bad host',
+      'http://[::1]',
+    ])
+      assert.equal((await create(name)).status, 400, name);
+    const category = await request('/categories', {
+      method: 'POST',
+      token,
+      body: { name: 'Новости' },
+    });
+    const created = await create('https://www.пример.рф/a', category.body.id);
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, 'пример.рф');
+    assert.equal(created.body.category.name, 'Новости');
+    const duplicate = await create('xn--e1afmkfd.xn--p1ai');
+    assert.equal(duplicate.status, 409);
+    assert.match(duplicate.body.message, /Новости/);
+    const filtered = await request(
+      `/domains?categoryId=${category.body.id}&search=рим`,
+      { token },
+    );
+    assert.equal(filtered.body.total, 1);
+    const changed = await request(`/domains/${created.body.id}`, {
+      method: 'PATCH',
+      token,
+      body: { name: 'new.example', categoryId: category.body.id },
+    });
+    assert.equal(changed.body.name, 'new.example');
+    assert.equal(
+      (
+        await request(`/domains/${created.body.id}`, {
+          method: 'DELETE',
+          token,
+        })
+      ).status,
+      204,
+    );
+    const recreated = await create('new.example');
+    assert.equal(recreated.status, 201);
+    assert.notEqual(recreated.body.id, created.body.id);
+    assert.equal(recreated.body.category.name, 'Не определено');
+  });
+  it('sorts and paginates domains on the server', async () => {
+    const token = (await login()).body.accessToken;
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        request('/domains', {
+          method: 'POST',
+          token,
+          body: { name: `page${String(i).padStart(2, '0')}.example` },
+        }),
+      ),
+    );
+    const first = await request(
+      '/domains?search=page&sort=name&direction=desc&page=1&limit=10',
+      { token },
+    );
+    const second = await request(
+      '/domains?search=page&sort=name&direction=desc&page=2&limit=10',
+      { token },
+    );
+    assert.equal(first.body.total, 12);
+    assert.equal(first.body.items.length, 10);
+    assert.equal(first.body.items[0].name, 'page11.example');
+    assert.deepEqual(
+      second.body.items.map((item) => item.name),
+      ['page01.example', 'page00.example'],
+    );
+    assert.equal((await request('/domains?limit=20', { token })).status, 400);
+  });
+  it('enforces access for analysts and employees', async () => {
+    const passwordHash = hashSync('password123', 4);
+    docker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-d',
+        'auth_test',
+      ],
+      {
+        input: `INSERT INTO "User" ("fullName", "username", "passwordHash", "roleId", "departmentId", "updatedAt") SELECT code::text, lower(code::text), '${passwordHash}', id, 1, now() FROM "Role" WHERE code IN ('ANALYST', 'EMPLOYEE');`,
+        stdio: 'pipe',
+      },
+    );
+    const analyst = (await login('analyst')).body.accessToken;
+    const employee = (await login('employee')).body.accessToken;
+    assert.equal((await request('/domains', { token: analyst })).status, 200);
+    assert.equal((await request('/domains', { token: employee })).status, 403);
+    for (const token of [analyst, employee])
+      assert.equal(
+        (
+          await request('/domains', {
+            method: 'POST',
+            token,
+            body: { name: 'role.example' },
+          })
+        ).status,
+        403,
+      );
+  });
+});

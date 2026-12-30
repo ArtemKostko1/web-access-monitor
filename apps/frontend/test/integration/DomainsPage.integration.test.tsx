@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { MantineProvider } from '@mantine/core';
+import { configureStore } from '@reduxjs/toolkit';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { afterEach, expect, it, vi } from 'vitest';
+import { baseApi } from '../../src/api/base-api';
+import { DomainsPage } from '../../src/pages/DomainsPage/DomainsPage';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+it('создаёт домен и обновляет список', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  let items: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      if (request.url.includes('/categories'))
+        return Response.json([
+          { id: 1, name: 'Не определено', isSystem: true },
+        ]);
+      if (request.method === 'POST') {
+        const body = (await request.json()) as { name: string };
+        items = [
+          {
+            id: 1,
+            name: body.name,
+            category: { id: 1, name: 'Не определено', isSystem: true },
+          },
+        ];
+        return Response.json(items[0], { status: 201 });
+      }
+      return Response.json({ items, total: items.length });
+    }),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DomainsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить домен' }));
+  await userEvent.type(
+    await screen.findByRole('textbox', { name: /Домен/ }),
+    'example.com',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(await screen.findByText('example.com')).toBeInTheDocument();
+});
+it('аналитик видит список и фильтрует домены, но не может изменять их', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const fetcher = vi.fn(async (request: Request) =>
+    request.url.includes('/categories')
+      ? Response.json([
+          { id: 1, name: 'Не определено', isSystem: true },
+          { id: 2, name: 'Новости', isSystem: false },
+        ])
+      : Response.json({
+          items: [
+            {
+              id: 3,
+              name: 'example.com',
+              category: { id: 1, name: 'Не определено', isSystem: true },
+            },
+          ],
+          total: 1,
+        }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DomainsPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  expect(await screen.findByText('example.com')).toBeInTheDocument();
+  expect(screen.getByLabelText('Не определено')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Добавить домен' }),
+  ).not.toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Категория'), '2');
+  expect(
+    fetcher.mock.calls.some(([request]) =>
+      request.url.includes('categoryId=2'),
+    ),
+  ).toBe(true);
+});
+it('показывает категорию дубликата и сохраняет изменённую форму', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) =>
+      request.method === 'POST'
+        ? Response.json(
+            { message: 'Домен уже существует. Категория: Новости' },
+            { status: 409 },
+          )
+        : request.url.includes('/categories')
+          ? Response.json([{ id: 1, name: 'Не определено', isSystem: true }])
+          : Response.json({ items: [], total: 0 }),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DomainsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить домен' }));
+  const field = await screen.findByRole('textbox', { name: /Домен/ });
+  await userEvent.type(field, 'example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(
+    await screen.findByText('Домен уже существует. Категория: Новости'),
+  ).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(
+    await screen.findByText('Выйти без сохранения изменений?'),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(field).toHaveValue('example.com');
+});
