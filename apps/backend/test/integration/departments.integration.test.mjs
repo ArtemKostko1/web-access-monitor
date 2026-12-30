@@ -816,6 +816,53 @@ describe('department management with PostgreSQL', { timeout: 120000 }, () => {
     );
     assert.equal(listed, creation.status === 201);
   });
+  it('returns 409 instead of 500 when transfers of the same employee race', async () => {
+    const token = (await login()).body.accessToken;
+    const makeDepartment = async (name) =>
+      (
+        await request('/departments', {
+          method: 'POST',
+          token,
+          body: { name },
+        })
+      ).body;
+    const source = await makeDepartment('Источник гонки переводов');
+    const targetA = await makeDepartment('Цель гонки А');
+    const targetB = await makeDepartment('Цель гонки Б');
+    const rounds = 8;
+    for (let index = 0; index < rounds; index++) {
+      const employee = (
+        await request('/users', {
+          method: 'POST',
+          token,
+          body: {
+            fullName: `Гонка ${index}`,
+            username: `transfer-race-${index}`,
+            role: 'EMPLOYEE',
+            departmentId: source.id,
+          },
+        })
+      ).body;
+      const results = await Promise.all([
+        request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
+          token,
+          body: { employeeIds: [employee.id], departmentId: targetA.id },
+        }),
+        request(`/departments/${source.id}/transfers`, {
+          method: 'POST',
+          token,
+          body: { employeeIds: [employee.id], departmentId: targetB.id },
+        }),
+      ]);
+      assert.deepEqual(
+        results.map((result) => result.status).sort(),
+        [204, 409],
+        JSON.stringify(results.map((result) => result.body)),
+      );
+    }
+  });
+
   it('creates and renames resource categories with normalized unique names', async () => {
     const token = (await login()).body.accessToken;
     const create = (name) =>

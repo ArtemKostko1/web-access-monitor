@@ -11,7 +11,7 @@ import { getApiErrorMessage } from '../../api/api-error';
 import type { Category } from '../../types/category';
 import type { Domain } from '../../types/domain';
 import {
-  DEFAULT_PAGE_SIZE,
+  DEFAULT_DOMAIN_PAGE_SIZE,
   DOMAIN_PAGE_SIZES,
 } from '../../constants/pagination';
 import { TableActions } from '../../components/ui/TableActions/TableActions';
@@ -38,7 +38,7 @@ export function DomainsPage({
   const [sort, setSort] = useState<'name' | 'category'>('name');
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [limit, setLimit] = useState(DEFAULT_DOMAIN_PAGE_SIZE);
   const [editing, setEditing] = useState<Domain | null | undefined>();
   const [removing, setRemoving] = useState<Domain | null>(null);
   const categories = useCategoriesQuery(accessToken);

@@ -8,18 +8,20 @@ import { isIP } from 'node:net';
 import { domainToASCII, domainToUnicode } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseService } from '../prisma/database.service.js';
+import {
+  hasPrismaCode,
+  isSerializationConflict,
+} from '../prisma/prisma-errors.js';
 import { DomainDto, DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
 
 /** Normalizes a domain or HTTP/HTTPS URL to its ASCII name without www, or throws 400 for invalid input. */
 export function normalizeDomain(input: string): string {
   const value = input.trim();
-  const hasHttpScheme = /^https?:\/\//i.test(value);
   if (
     !value ||
     /\s/.test(value) ||
     /\\/.test(value) ||
-    value.startsWith('//') ||
-    (!hasHttpScheme && /[/?#]/.test(value))
+    /^[/?#]/.test(value)
   )
     throw new BadRequestException('Недопустимый адрес домена');
   if (/^https?:/i.test(value) && !/^https?:\/\/[^/?#]/i.test(value))
@@ -57,44 +59,8 @@ const select = {
   name: true,
   category: { select: { id: true, name: true, isSystem: true } },
 } as const;
-const maxClassifyAttempts = 8;
-
-function hasErrorCode(error: unknown, code: string): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === code
-  );
-}
-
-function causeOriginalCode(value: unknown): unknown {
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    'cause' in value &&
-    typeof value.cause === 'object' &&
-    value.cause !== null &&
-    'originalCode' in value.cause
-  )
-    return value.cause.originalCode;
-  return undefined;
-}
-
-function isSerializationConflict(error: unknown): boolean {
-  if (hasErrorCode(error, 'P2034') || causeOriginalCode(error) === '40001')
-    return true;
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !('meta' in error) ||
-    typeof error.meta !== 'object' ||
-    error.meta === null ||
-    !('driverAdapterError' in error.meta)
-  )
-    return false;
-  return causeOriginalCode(error.meta.driverAdapterError) === '40001';
-}
+const maxClassifyAttempts = 12;
+const maxSaveAttempts = 8;
 
 /** Returns a shallow copy of a domain with its name converted to readable Unicode. */
 function toReadableDomain<T extends { name: string }>(domain: T): T {
@@ -202,13 +168,21 @@ export class DomainsService {
           attempt >= maxClassifyAttempts
         )
           throw error;
-        await delay(10 * attempt + Math.floor(Math.random() * 20));
+        await delay(Math.floor(Math.random() * 60));
       }
     }
   }
-  /** Creates or updates an active domain; rejects invalid names, categories and duplicates. */
-  save(dto: SaveDomainDto, id?: number): Promise<DomainDto> {
-    return this.saveAttempt(dto, id, false);
+  /** Creates or updates an active domain; retries serialization conflicts and rejects invalid names, categories and duplicates. */
+  async save(dto: SaveDomainDto, id?: number): Promise<DomainDto> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.saveAttempt(dto, id, false);
+      } catch (error) {
+        if (!isSerializationConflict(error) || attempt >= maxSaveAttempts)
+          throw error;
+        await delay(Math.floor(Math.random() * 40));
+      }
+    }
   }
   private async saveAttempt(
     dto: SaveDomainDto,
@@ -261,12 +235,7 @@ export class DomainsService {
         );
       });
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
+      if (hasPrismaCode(error, 'P2002')) {
         const existing = await this.db.resourceDomain.findFirst({
           where: { name, deletedAt: null },
           select,

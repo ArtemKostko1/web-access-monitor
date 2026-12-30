@@ -180,9 +180,8 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       'http://[::1]',
       '//example.com',
       '/path',
-      'example.com/path',
-      'example.com?x=1',
-      'example.com#frag',
+      '?x=1',
+      '#frag',
       'https://user:pass@example.com',
       'example.com\\path',
     ])
@@ -644,9 +643,8 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     for (const address of [
       '//garbage-protocol.example',
       '/garbage-path',
-      'garbage-path.example/sub',
-      'garbage-query.example?x=1',
-      'garbage-fragment.example#top',
+      '?garbage-query=1',
+      '#garbage-fragment',
     ]) {
       assert.deepEqual(await domains.classify(address), {
         id: system.id,
@@ -655,9 +653,9 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
     }
     for (const query of [
       'garbage-protocol.example',
-      'garbage-path.example',
-      'garbage-query.example',
-      'garbage-fragment.example',
+      'garbage-path',
+      'garbage-query',
+      'garbage-fragment',
     ]) {
       assert.equal(
         (await request(`/domains?search=${query}`, { token })).body.total,
@@ -665,6 +663,15 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
         query,
       );
     }
+    assert.deepEqual(await domains.classify('bare-scheme.example/sub?q=1'), {
+      id: system.id,
+      name: system.name,
+    });
+    assert.equal(
+      (await request('/domains?search=bare-scheme.example', { token })).body
+        .total,
+      1,
+    );
 
     const category = (
       await request('/categories', {

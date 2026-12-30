@@ -1,5 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { API_BASE_URL } from '../config/api';
+import { isNetworkError } from './api-error';
 
 const query = fetchBaseQuery({
   baseUrl: API_BASE_URL,
@@ -23,12 +24,12 @@ export const baseApi = createApi({
     api,
     extraOptions: BaseEndpointExtraOptions & Parameters<typeof query>[2],
   ) => {
-    const result = await query(args, api, extraOptions);
+    const { skipServerUnavailableEvent, ...baseOptions } = extraOptions ?? {};
+    const result = await query(args, api, baseOptions);
     if (
-      !extraOptions?.skipServerUnavailableEvent &&
+      !skipServerUnavailableEvent &&
       result.error &&
-      (result.error.status === 'FETCH_ERROR' ||
-        result.error.status === 'TIMEOUT_ERROR')
+      isNetworkError(result.error)
     )
       window.dispatchEvent(new Event(SERVER_UNAVAILABLE));
     return result;

@@ -3,32 +3,10 @@ import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { databaseUrl } from '../../common/config/environment.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
+import { getDriverOriginalCode } from './prisma-errors.js';
 
 const recoveryAttempts = 30;
 const recoveryRetryDelayMs = 1000;
-
-function getDriverOriginalCode(error: unknown): unknown {
-  if (typeof error !== 'object' || error === null || !('meta' in error))
-    return undefined;
-  const meta = error.meta;
-  if (
-    typeof meta !== 'object' ||
-    meta === null ||
-    !('driverAdapterError' in meta)
-  )
-    return undefined;
-  const adapter = meta.driverAdapterError;
-  if (typeof adapter !== 'object' || adapter === null || !('cause' in adapter))
-    return undefined;
-  const cause = adapter.cause;
-  if (
-    typeof cause !== 'object' ||
-    cause === null ||
-    !('originalCode' in cause)
-  )
-    return undefined;
-  return cause.originalCode;
-}
 
 function isRecovering(error: unknown): boolean {
   return (

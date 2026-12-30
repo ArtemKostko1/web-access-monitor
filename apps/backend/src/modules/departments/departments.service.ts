@@ -4,6 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DatabaseService } from '../prisma/database.service.js';
+import {
+  hasPrismaCode,
+  isSerializationConflict,
+} from '../prisma/prisma-errors.js';
 
 @Injectable()
 export class DepartmentsService {
@@ -26,7 +30,7 @@ export class DepartmentsService {
         select: { id: true, name: true },
       });
     } catch (error) {
-      if (this.hasCode(error, 'P2002'))
+      if (hasPrismaCode(error, 'P2002'))
         throw new ConflictException(
           'Подразделение с таким названием уже существует',
         );
@@ -43,11 +47,11 @@ export class DepartmentsService {
         select: { id: true, name: true },
       });
     } catch (error) {
-      if (this.hasCode(error, 'P2002'))
+      if (hasPrismaCode(error, 'P2002'))
         throw new ConflictException(
           'Подразделение с таким названием уже существует',
         );
-      if (this.hasCode(error, 'P2025'))
+      if (hasPrismaCode(error, 'P2025'))
         throw new NotFoundException('Подразделение не найдено');
       throw error;
     }
@@ -134,7 +138,7 @@ export class DepartmentsService {
         { isolationLevel: 'Serializable' },
       );
     } catch (error) {
-      if (this.hasCode(error, 'P2034'))
+      if (isSerializationConflict(error))
         throw new ConflictException('Состав подразделения изменился');
       throw error;
     }
@@ -158,13 +162,5 @@ export class DepartmentsService {
         data: { deletedAt: new Date() },
       });
     });
-  }
-  private hasCode(error: unknown, code: string): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === code
-    );
   }
 }

@@ -68,15 +68,15 @@ describe('normalizeDomain', () => {
     assert.equal(normalizeDomain('HTTPS://WWW.Example.com:8443/a?b=1#c'), 'example.com');
     assert.equal(normalizeDomain('example.com'), 'example.com');
     assert.equal(normalizeDomain('http://www.пример.рф/путь'), 'xn--e1afmkfd.xn--p1ai');
+    assert.equal(normalizeDomain('Example.com:8080/path?x=1#frag'), 'example.com');
   });
 
-  it('rejects protocol-relative, path/query/fragment garbage without scheme, credentials, IPs and other schemes', () => {
+  it('rejects protocol-relative and leading path/query/fragment garbage, credentials, IPs and other schemes', () => {
     for (const input of [
       '//example.com',
       '/path',
-      'example.com/path',
-      'example.com?x=1',
-      'example.com#frag',
+      '?x=1',
+      '#frag',
       'ftp://example.com',
       'mailto:user@example.com',
       'https://user:pass@example.com',
@@ -147,9 +147,8 @@ describe('DomainsService.classify', () => {
       '127.0.0.1',
       '//example.com',
       '/path',
-      'example.com/path',
-      'example.com?q=1',
-      'example.com#frag',
+      '?q=1',
+      '#frag',
       'https://user:pass@example.com',
     ]) {
       assert.deepEqual(await service.classify(address), system);
@@ -230,7 +229,7 @@ describe('DomainsService.classify', () => {
       alwaysConflict.service.classify('unknown.example'),
       (error) => error.code === 'P2034',
     );
-    assert.equal(alwaysConflict.txCalls.length, 8);
+    assert.equal(alwaysConflict.txCalls.length, 12);
 
     const driverConflict = makeService({
       transaction: async (fn, tx, attempt) => {
