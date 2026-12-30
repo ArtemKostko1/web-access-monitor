@@ -4,7 +4,7 @@ import { useCreateEmployeeMutation } from '../../api/employees-api';
 import type { Role } from '../../types/role';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { useRolesQuery } from '../../api/roles-api';
-import { getApiErrorMessageText, getApiErrorStatus } from '../../api/api-error';
+import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { DirectoryModalForm } from '../ui/DirectoryModalForm/DirectoryModalForm';
 
 /** Opens the registration form; onSuccess receives the username after the account is created. */
@@ -54,7 +54,7 @@ export function RegistrationModal({
       onSuccess(username);
     } catch (error) {
       const status = getApiErrorStatus(error);
-      const message = getApiErrorMessageText(error);
+      const message = getApiErrorDetail(error);
       if (status === 409) setErrors({ username: 'Этот логин уже занят' });
       else if (status === 400 && message === 'Подразделение не найдено')
         setErrors({ departmentId: 'Подразделение не найдено' });

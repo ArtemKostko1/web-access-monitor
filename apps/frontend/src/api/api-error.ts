@@ -31,11 +31,12 @@ export function getApiErrorMessage(error: unknown): string | undefined {
     : undefined;
 }
 
-/** Extracts a string `data.message` or joins an array of string validation messages with '. '. */
-export function getApiErrorMessageText(error: unknown): string | undefined {
+/** Extracts `data.message` as text: returns string messages directly or joins string arrays with '. '. */
+export function getApiErrorDetail(error: unknown): string | undefined {
+  const direct = getApiErrorMessage(error);
+  if (direct !== undefined) return direct;
   if (!isRecord(error) || !isRecord(error.data)) return undefined;
   const { message } = error.data;
-  if (typeof message === 'string') return message;
   if (
     Array.isArray(message) &&
     message.every((item): item is string => typeof item === 'string')

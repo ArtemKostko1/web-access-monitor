@@ -4,7 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { useRolesQuery } from '../../api/roles-api';
 import { useUpdateEmployeeMutation } from '../../api/employees-api';
-import { getApiErrorMessageText, getApiErrorStatus } from '../../api/api-error';
+import { getApiErrorDetail, getApiErrorStatus } from '../../api/api-error';
 import { DirectoryModalForm } from '../ui/DirectoryModalForm/DirectoryModalForm';
 import type { Employee } from '../../types/employee';
 import type { Role } from '../../types/role';
@@ -74,7 +74,7 @@ export function EditEmployeeModal({
         });
         return;
       }
-      const message = getApiErrorMessageText(error);
+      const message = getApiErrorDetail(error);
       if (status === 400 && message === 'Подразделение не найдено') {
         setErrors({ departmentId: 'Подразделение не найдено' });
         return;
