@@ -43,9 +43,6 @@
   .link {
     transition: none;
   }
-  .pulse {
-    animation: none;
-  }
 }
 @media (max-width: 767px) {
   .desktop {

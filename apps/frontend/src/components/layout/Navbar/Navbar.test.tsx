@@ -117,3 +117,8 @@ it('оставляет индикатор выделения прозрачны�
   expect(endFrame).not.toBeNull();
   expect(declaration(endFrame?.[1] ?? '', 'opacity')).toBe('0');
 });
+
+it('сохраняет анимацию выделения и не отключает её при reduced motion', () => {
+  expect(declaration(ruleBody('.pulse'), 'animation')).toContain('nav-select');
+  expect(cssText).not.toMatch(/\.pulse\s*\{[^}]*animation\s*:\s*none/);
+});
