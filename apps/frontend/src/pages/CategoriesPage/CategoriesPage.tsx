@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ActionIcon,
   Button,
   Group,
   Modal,
@@ -17,6 +16,7 @@ import {
   type Category,
 } from '../../api/categories-api';
 import { useDirectoryList } from '../../hooks/useDirectoryList';
+import { TableActions } from '../../components/ui/DataTable/TableActions';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
 import { DirectoryNameForm } from '../../components/ui/DirectoryNameForm/DirectoryNameForm';
 import { useTableLoadError } from '../../hooks/useTableLoadError';
@@ -91,27 +91,13 @@ export function CategoriesPage({
             role === 'ADMIN'
               ? (item) =>
                   !item.isSystem && (
-                    <Group gap={0}>
-                      <ActionIcon
-                        variant="subtle"
-                        aria-label="Изменить"
-                        title="Изменить"
-                        onClick={() => setEditing(item)}
-                      >
-                        ✎
-                      </ActionIcon>
-                      <ActionIcon
-                        variant="subtle"
-                        aria-label="Удалить"
-                        title="Удалить"
-                        onClick={() => {
-                          setReplacement('');
-                          setSelected(item);
-                        }}
-                      >
-                        ×
-                      </ActionIcon>
-                    </Group>
+                    <TableActions
+                      onEdit={() => setEditing(item)}
+                      onDelete={() => {
+                        setReplacement('');
+                        setSelected(item);
+                      }}
+                    />
                   )
               : undefined
           }

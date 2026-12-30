@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  ActionIcon,
   Button,
   Group,
   Modal,
@@ -17,6 +16,7 @@ import {
   useSaveDomainMutation,
   type Domain,
 } from '../../api/domains-api';
+import { TableActions } from '../../components/ui/DataTable/TableActions';
 import { DataTable } from '../../components/ui/DataTable/DataTable';
 import { useTableLoadError } from '../../hooks/useTableLoadError';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
@@ -142,22 +142,10 @@ export function DomainsPage({
         actions={
           role === 'ADMIN'
             ? (item) => (
-                <Group gap={0}>
-                  <ActionIcon
-                    aria-label="Изменить"
-                    variant="subtle"
-                    onClick={() => setEditing(item)}
-                  >
-                    ✎
-                  </ActionIcon>
-                  <ActionIcon
-                    aria-label="Удалить"
-                    variant="subtle"
-                    onClick={() => setRemoving(item)}
-                  >
-                    ×
-                  </ActionIcon>
-                </Group>
+                <TableActions
+                  onEdit={() => setEditing(item)}
+                  onDelete={() => setRemoving(item)}
+                />
               )
             : undefined
         }
