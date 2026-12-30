@@ -73,19 +73,19 @@
   height: max(2rem, calc((100cqh - 2.5rem) / var(--visible-rows, 15 - 1px)));
 }
 .scroll tbody tr[aria-selected='true'] {
-  background-color: var(--mantine-color-blue-1, #dbeafe);
+  background-color: var(--mantine-color-blue-light-hover);
 }
 .scroll th,
 .scroll td {
   padding: 0.25rem 0.75rem;
   text-align: left;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--mantine-color-default-border);
   white-space: nowrap;
 }
 .scroll th {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--mantine-color-body);
   z-index: 1;
 }
 .scroll th button {

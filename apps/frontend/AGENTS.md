@@ -6,6 +6,10 @@ Scope implementation changes to `apps/frontend/`. Before implementing or reviewi
 - Keep server business rules on the backend. Use typed hooks from `src/store/hooks.ts`.
 - Read scripts from `package.json` for the available component commands. Report any checks that could not run.
 
+## Theming
+
+- Support both light and dark color schemes when creating new components and pages. Do not hardcode hex or plain white colors for backgrounds, text or borders in CSS modules or inline styles; use Mantine CSS variables and, where needed, `[data-mantine-color-scheme='dark']` or `light-dark()`. Check new UI in both themes.
+
 ## API contracts
 
 - Before integrating API calls, consult the [OpenAPI JSON](../../docs/swagger/openapi.json) and [YAML](../../docs/swagger/openapi.yaml). The running backend also exposes [Swagger UI](http://127.0.0.1:3000/api/swagger) and [OpenAPI JSON](http://127.0.0.1:3000/api/swagger-json).

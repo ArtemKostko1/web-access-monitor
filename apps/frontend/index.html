@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Web Access Monitor</title>
+    <!-- Sets persisted scheme before React mounts to avoid a light-theme flash; falls back to light if localStorage is unavailable. Storage key placeholder is replaced by transformIndexHtml. -->
+    <script>
+      (function () {
+        var colorScheme = 'light';
+        try {
+          var stored = window.localStorage.getItem(
+            '__COLOR_SCHEME_STORAGE_KEY__',
+          );
+          if (stored === 'light' || stored === 'dark') colorScheme = stored;
+        } catch (e) {}
+        document.documentElement.setAttribute(
+          'data-mantine-color-scheme',
+          colorScheme,
+        );
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
