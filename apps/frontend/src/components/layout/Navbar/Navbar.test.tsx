@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { MantineProvider } from '@mantine/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,7 +11,7 @@ import { Navbar } from './Navbar';
 import styles from './Navbar.module.css';
 
 const cssText = readFileSync(
-  new URL('./Navbar.module.css', import.meta.url),
+  resolve(process.cwd(), 'src/components/layout/Navbar/Navbar.module.css'),
   'utf8',
 );
 

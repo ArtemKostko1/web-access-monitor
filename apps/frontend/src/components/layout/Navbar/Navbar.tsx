@@ -45,7 +45,13 @@ export function Navbar({
       <aside className={styles.desktop}>
         <NavigationLinks role={role} />
       </aside>
-      <Drawer opened={opened} onClose={onClose} title="Навигация" size="xs">
+      <Drawer
+        opened={opened}
+        onClose={onClose}
+        title="Навигация"
+        size="xs"
+        styles={{ body: { padding: 0 } }}
+      >
         <NavigationLinks onNavigate={onClose} role={role} />
       </Drawer>
     </>
