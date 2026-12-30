@@ -318,3 +318,42 @@ it('после удаления последнего домена переход
   );
   expect(await screen.findByText('domain1.com')).toBeVisible();
 });
+
+it('отменяет сортировку доменов третьим нажатием', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const fetcher = vi.fn(async (request: Request) =>
+    request.url.includes('/categories')
+      ? Response.json([])
+      : Response.json({ items: [], total: 0 }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <DomainsPage accessToken="token" role="ADMIN" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findByText('Данные отсутствуют');
+  const header = screen.getByRole('columnheader', { name: /Категория/ });
+  const button = screen.getByRole('button', { name: /Категория/ });
+  await userEvent.click(button);
+  expect(header).toHaveAttribute('aria-sort', 'ascending');
+  await userEvent.click(button);
+  expect(header).toHaveAttribute('aria-sort', 'descending');
+  await userEvent.click(button);
+  expect(header).not.toHaveAttribute('aria-sort', 'descending');
+  expect(header).not.toHaveAttribute('aria-sort', 'ascending');
+});

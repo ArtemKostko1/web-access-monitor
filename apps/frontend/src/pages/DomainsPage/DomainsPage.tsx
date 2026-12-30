@@ -32,8 +32,8 @@ export function DomainsPage({
 }) {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [sort, setSort] = useState('name');
-  const [direction, setDirection] = useState('asc');
+  const [sort, setSort] = useState('');
+  const [direction, setDirection] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [editing, setEditing] = useState<Domain | null | undefined>();
@@ -65,8 +65,13 @@ export function DomainsPage({
   const [save] = useSaveDomainMutation();
   const [remove] = useDeleteDomainMutation();
   const toggle = (field: string) => {
-    setDirection(sort === field && direction === 'asc' ? 'desc' : 'asc');
-    setSort(field);
+    if (sort === field && direction === 'desc') {
+      setSort('');
+      setDirection('');
+    } else {
+      setDirection(sort === field && direction === 'asc' ? 'desc' : 'asc');
+      setSort(field);
+    }
     setPage(1);
   };
   return (

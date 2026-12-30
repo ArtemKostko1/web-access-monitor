@@ -365,3 +365,37 @@ it('удаляет категорию с выбранной заменой и о
   expect(body).toEqual({ replacementCategoryId: 3 });
   await vi.waitFor(() => expect(screen.getAllByText('Работа')).toHaveLength(2));
 });
+
+it('отменяет сортировку категорий третьим нажатием', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json([
+        { id: 2, name: 'Яблоко', isSystem: false },
+        { id: 3, name: 'Архив', isSystem: false },
+      ]),
+    ),
+  );
+  const store = configureStore({
+    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(baseApi.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <MantineProvider>
+        <CategoriesPage accessToken="token" role="ANALYST" />
+      </MantineProvider>
+    </Provider>,
+  );
+  await screen.findByText('Яблоко');
+  const header = screen.getByRole('columnheader', { name: /Название/ });
+  const button = screen.getByRole('button', { name: /Название/ });
+  await userEvent.click(button);
+  expect(header).toHaveAttribute('aria-sort', 'ascending');
+  await userEvent.click(button);
+  expect(header).toHaveAttribute('aria-sort', 'descending');
+  await userEvent.click(button);
+  expect(header).not.toHaveAttribute('aria-sort', 'ascending');
+  expect(header).not.toHaveAttribute('aria-sort', 'descending');
+});

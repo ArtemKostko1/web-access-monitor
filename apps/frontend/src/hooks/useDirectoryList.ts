@@ -6,7 +6,7 @@ export function useDirectoryList<T extends { name: string }>(
   isPrioritized: (item: T) => boolean = () => false,
 ) {
   const [search, setSearchValue] = useState('');
-  const [sort, setSort] = useState<'asc' | 'desc'>('asc');
+  const [sort, setSort] = useState<'asc' | 'desc' | undefined>();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeValue] = useState(15);
   const setPageSize = (value: number) => {
@@ -25,7 +25,9 @@ export function useDirectoryList<T extends { name: string }>(
     .sort(
       (a, b) =>
         Number(isPrioritized(b)) - Number(isPrioritized(a)) ||
-        a.name.localeCompare(b.name, 'ru') * (sort === 'asc' ? 1 : -1),
+        (sort
+          ? a.name.localeCompare(b.name, 'ru') * (sort === 'asc' ? 1 : -1)
+          : 0),
     );
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
@@ -33,7 +35,10 @@ export function useDirectoryList<T extends { name: string }>(
     search,
     setSearch,
     sort,
-    toggleSort: () => setSort(sort === 'asc' ? 'desc' : 'asc'),
+    toggleSort: () => {
+      setSort(sort === undefined ? 'asc' : sort === 'asc' ? 'desc' : undefined);
+      setPage(1);
+    },
     setPage,
     pageSize,
     setPageSize,
