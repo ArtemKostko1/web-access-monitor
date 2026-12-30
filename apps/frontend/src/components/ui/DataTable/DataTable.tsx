@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './DataTable.module.css';
 
 export interface TableColumn<T> {
@@ -35,6 +35,7 @@ export function DataTable<T>({
   showEmptyState?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [selectedKey, setSelectedKey] = useState<string | number | null>(null);
   useEffect(() => {
     if (scrollResetKey !== undefined && scrollRef.current)
       scrollRef.current.scrollTop = 0;
@@ -83,7 +84,18 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {records.map((record) => (
-              <tr key={recordKey(record)}>
+              <tr
+                key={recordKey(record)}
+                aria-selected={selectedKey === recordKey(record)}
+                onClick={(event) => {
+                  if (
+                    event.target instanceof Element &&
+                    event.target.closest('button, a, input, select, textarea')
+                  )
+                    return;
+                  setSelectedKey(recordKey(record));
+                }}
+              >
                 {columns.map((column) => (
                   <td key={column.key}>{column.render(record)}</td>
                 ))}

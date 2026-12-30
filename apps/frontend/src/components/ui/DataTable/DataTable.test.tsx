@@ -42,3 +42,33 @@ it('renders configured columns, tools, actions and footer and passes handlers', 
   expect(sort).toHaveBeenCalledOnce();
   expect(action).toHaveBeenCalledWith(1);
 });
+
+it('selects a clicked row and moves selection to another row', async () => {
+  render(
+    <DataTable
+      title="Список"
+      columns={[
+        {
+          key: 'name',
+          title: 'Имя',
+          render: (row: { id: number; name: string }) => row.name,
+        },
+        { key: 'id', title: 'Номер', render: (row) => row.id },
+      ]}
+      records={[
+        { id: 1, name: 'Иван' },
+        { id: 2, name: 'Анна' },
+      ]}
+      recordKey={(row) => row.id}
+    />,
+  );
+  const user = userEvent.setup();
+  const first = screen.getByText('Иван').closest('tr');
+  const second = screen.getByText('Анна').closest('tr');
+  await user.click(screen.getByText('Иван'));
+  expect(first).toHaveAttribute('aria-selected', 'true');
+  expect(second).toHaveAttribute('aria-selected', 'false');
+  await user.click(screen.getByText('Анна'));
+  expect(first).toHaveAttribute('aria-selected', 'false');
+  expect(second).toHaveAttribute('aria-selected', 'true');
+});

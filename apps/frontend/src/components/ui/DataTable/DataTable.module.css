@@ -72,6 +72,9 @@
 .scroll tbody tr {
   height: max(2rem, calc((100cqh - 2.5rem) / 15 - 1px));
 }
+.scroll tbody tr[aria-selected='true'] {
+  background-color: var(--mantine-color-blue-1, #dbeafe);
+}
 .scroll th,
 .scroll td {
   padding: 0.25rem 0.75rem;
