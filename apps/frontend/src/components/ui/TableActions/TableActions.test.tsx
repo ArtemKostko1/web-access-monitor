@@ -26,6 +26,10 @@ it('renders available actions and invokes their handlers', async () => {
   expect(
     screen.queryByRole('button', { name: 'Разблокировать' }),
   ).not.toBeInTheDocument();
+  const deleteButton = screen.getByRole('button', { name: 'Удалить' });
+  expect(deleteButton).not.toHaveTextContent('×');
+  expect(deleteButton.querySelector('svg')).not.toBeNull();
+  expect(deleteButton.style.getPropertyValue('--ai-color')).toContain('red');
 });
 
 it('renders block action between edit and delete with state label and disabled flag', async () => {
