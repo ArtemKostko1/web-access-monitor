@@ -20,6 +20,7 @@ import {
 import { DataTable } from '../../components/ui/DataTable/DataTable';
 import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
 
+/** Displays the domain directory and exposes mutations only to administrators. */
 export function DomainsPage({
   accessToken,
   role,

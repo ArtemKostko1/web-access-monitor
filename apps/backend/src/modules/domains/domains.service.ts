@@ -7,11 +7,13 @@ import {
 import { isIP } from 'node:net';
 import { domainToASCII, domainToUnicode } from 'node:url';
 import { DatabaseService } from '../prisma/database.service.js';
-import { DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
+import { DomainDto, DomainQueryDto, SaveDomainDto } from './dto/domain.dto.js';
 
 function normalize(input: string): string {
   const value = input.trim();
   if (!value || /\s/.test(value) || /\\/.test(value))
+    throw new BadRequestException('Недопустимый адрес домена');
+  if (/^https?:/i.test(value) && !/^https?:\/\/[^/?#]/i.test(value))
     throw new BadRequestException('Недопустимый адрес домена');
   let url: URL;
   try {
@@ -52,6 +54,7 @@ function display<T extends { name: string }>(domain: T): T {
 @Injectable()
 export class DomainsService {
   constructor(private readonly db: DatabaseService) {}
+  /** Returns a filtered page of active domains with readable names and their categories. */
   async list(query: DomainQueryDto) {
     const {
       search = '',
@@ -94,7 +97,15 @@ export class DomainsService {
     ]);
     return { items: items.map(display), total };
   }
-  async save(dto: SaveDomainDto, id?: number) {
+  /** Creates or updates an active domain; rejects invalid names, categories and duplicates. */
+  save(dto: SaveDomainDto, id?: number): Promise<DomainDto> {
+    return this.saveAttempt(dto, id, false);
+  }
+  private async saveAttempt(
+    dto: SaveDomainDto,
+    id: number | undefined,
+    retried: boolean,
+  ): Promise<DomainDto> {
     const name = normalize(dto.name);
     const category = await this.db.resourceCategory.findFirst({
       where: dto.categoryId
@@ -142,13 +153,18 @@ export class DomainsService {
           where: { name, deletedAt: null },
           select,
         });
+        if (!existing) {
+          if (!retried) return this.saveAttempt(dto, id, true);
+          throw new ConflictException('Домен изменился. Повторите операцию');
+        }
         throw new ConflictException(
-          `Домен уже существует. Категория: ${existing?.category.name ?? 'Не определено'}`,
+          `Домен уже существует. Категория: ${existing.category.name}`,
         );
       }
       throw error;
     }
   }
+  /** Soft-deletes an active domain or rejects a missing identifier. */
   async remove(id: number) {
     const result = await this.db.resourceDomain.updateMany({
       where: { id, deletedAt: null },

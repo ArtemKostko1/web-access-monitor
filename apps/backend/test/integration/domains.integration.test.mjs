@@ -175,6 +175,8 @@ describe('domain management with PostgreSQL', { timeout: 120000 }, () => {
       '127.0.0.1',
       'ftp://example.com',
       'https://bad host',
+      'https:///example.com',
+      'http:////example.com',
       'http://[::1]',
     ])
       assert.equal((await create(name)).status, 400, name);

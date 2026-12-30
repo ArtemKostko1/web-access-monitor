@@ -41,6 +41,7 @@ import { DomainsService } from './domains.service.js';
 @Controller('domains')
 export class DomainsController {
   constructor(private readonly domains: DomainsService) {}
+  /** Returns a page of domains to administrators and analysts. */
   @Get()
   @Roles(Role.ADMIN, Role.ANALYST)
   @ApiOperation({
@@ -52,6 +53,7 @@ export class DomainsController {
   list(@Query() query: DomainQueryDto) {
     return this.domains.list(query);
   }
+  /** Creates a domain for an administrator, defaulting to the system category. */
   @Post()
   @ApiOperation({ summary: 'Создать домен', description: 'Требуется ADMIN.' })
   @ApiCreatedResponse({ type: DomainDto })
@@ -62,6 +64,7 @@ export class DomainsController {
   create(@Body() dto: SaveDomainDto) {
     return this.domains.save(dto);
   }
+  /** Replaces an active domain name and category for an administrator. */
   @Patch(':id')
   @ApiOperation({ summary: 'Изменить домен', description: 'Требуется ADMIN.' })
   @ApiOkResponse({ type: DomainDto })
@@ -72,6 +75,7 @@ export class DomainsController {
     this.validateId(id);
     return this.domains.save(dto, id);
   }
+  /** Soft-deletes an active domain for an administrator. */
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({
