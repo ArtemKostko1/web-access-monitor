@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Group, NativeSelect, Pagination, Text } from '@mantine/core';
+import { DIRECTORY_PAGE_SIZES } from '../../../constants/pagination';
 
 /** Displays the total, page selection and configurable number of rows per page. */
 export function TablePagination({
@@ -9,7 +10,7 @@ export function TablePagination({
   onChange,
   pageSize,
   onPageSizeChange,
-  pageSizeOptions = [10, 15, 25, 50],
+  pageSizeOptions = DIRECTORY_PAGE_SIZES,
 }: {
   total: number;
   pages: number;
@@ -17,7 +18,7 @@ export function TablePagination({
   onChange: (page: number) => void;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
-  pageSizeOptions?: number[];
+  pageSizeOptions?: readonly number[];
 }) {
   const pageSizeId = useId();
   return (

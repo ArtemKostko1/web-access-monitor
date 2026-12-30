@@ -1,27 +1,20 @@
 import { useState } from 'react';
-import {
-  Button,
-  Group,
-  Modal,
-  NativeSelect,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Button, Group, Modal, NativeSelect, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   useCategoriesQuery,
   useCreateCategoryMutation,
   useDeleteCategoryMutation,
   useUpdateCategoryMutation,
-  type Category,
 } from '../../api/categories-api';
+import type { Category } from '../../types/category';
 import { useDirectoryList } from '../../hooks/useDirectoryList';
-import { TableActions } from '../../components/ui/DataTable/TableActions';
-import { DataTable } from '../../components/ui/DataTable/DataTable';
+import { useConfirmDiscard } from '../../hooks/useConfirmDiscard';
+import { TableActions } from '../../components/ui/TableActions/TableActions';
+import { DirectoryTable } from '../../components/ui/DirectoryTable/DirectoryTable';
 import { DirectoryNameForm } from '../../components/ui/DirectoryNameForm/DirectoryNameForm';
+import { DiscardChangesModal } from '../../components/ui/DiscardChangesModal/DiscardChangesModal';
 import { useTableLoadError } from '../../hooks/useTableLoadError';
-import { TablePagination } from '../../components/ui/TablePagination/TablePagination';
-import styles from './CategoriesPage.module.css';
 
 /** Displays categories to authorized roles and exposes editing to administrators. */
 export function CategoriesPage({
@@ -38,86 +31,51 @@ export function CategoriesPage({
   const [remove, { isLoading: removing }] = useDeleteCategoryMutation();
   const [selected, setSelected] = useState<Category | null>(null);
   const [replacement, setReplacement] = useState('');
-  const [confirmClose, setConfirmClose] = useState(false);
-  const closeDelete = () => {
-    if (removing) return;
-    if (replacement) setConfirmClose(true);
-    else setSelected(null);
-  };
+  const { confirmDiscard, requestClose, stay, discard } = useConfirmDiscard(
+    Boolean(replacement),
+    removing,
+    () => setSelected(null),
+  );
   const [editing, setEditing] = useState<Category | null | undefined>(
     undefined,
   );
   const list = useDirectoryList(categories.data ?? [], (item) => item.isSystem);
   return (
     <>
-      <div className={styles.table}>
-        <DataTable
-          title="Категории ресурсов"
-          columns={[
-            {
-              key: 'name',
-              title: 'Название',
-              render: (item: Category) => item.name,
-              onSort: list.toggleSort,
-              sortDirection: list.sort,
-            },
-          ]}
-          scrollResetKey={`${list.currentPage}:${list.pageSize}`}
-          showEmptyState={
-            categories.data !== undefined &&
-            !categories.isFetching &&
-            !categories.isError
-          }
-          records={list.records}
-          recordKey={(item) => item.id}
-          headerAction={
-            role === 'ADMIN' && (
-              <Button onClick={() => setEditing(null)}>
-                Добавить категорию
-              </Button>
-            )
-          }
-          tools={
-            <>
-              <TextInput
-                label="Поиск"
-                value={list.search}
-                onChange={(event) => list.setSearch(event.currentTarget.value)}
-              />
-              {categories.isLoading && <Text>Загрузка…</Text>}
-            </>
-          }
-          actions={
-            role === 'ADMIN'
-              ? (item) =>
-                  !item.isSystem && (
-                    <TableActions
-                      onEdit={() => setEditing(item)}
-                      onDelete={() => {
-                        setReplacement('');
-                        setSelected(item);
-                      }}
-                    />
-                  )
-              : undefined
-          }
-          footer={
-            <TablePagination
-              total={list.total}
-              pages={list.pages}
-              page={list.currentPage}
-              onChange={list.setPage}
-              pageSize={list.pageSize}
-              onPageSizeChange={list.setPageSize}
-            />
-          }
-        />
-      </div>
+      <DirectoryTable
+        title="Категории ресурсов"
+        list={list}
+        hasData={categories.data !== undefined}
+        isLoading={categories.isLoading}
+        isFetching={categories.isFetching}
+        isError={categories.isError}
+        headerAction={
+          role === 'ADMIN' && (
+            <Button onClick={() => setEditing(null)}>
+              Добавить категорию
+            </Button>
+          )
+        }
+        actions={
+          role === 'ADMIN'
+            ? (item) =>
+                !item.isSystem && (
+                  <TableActions
+                    onEdit={() => setEditing(item)}
+                    onDelete={() => {
+                      setReplacement('');
+                      setSelected(item);
+                    }}
+                  />
+                )
+            : undefined
+        }
+      />
       <Modal.Stack>
         <Modal
           stackId="category-delete"
           opened={!!selected}
-          onClose={closeDelete}
+          onClose={requestClose}
           title="Удалить категорию?"
           centered
         >
@@ -140,7 +98,7 @@ export function CategoriesPage({
             ]}
           />
           <Group justify="flex-end" mt="md">
-            <Button variant="default" disabled={removing} onClick={closeDelete}>
+            <Button variant="default" disabled={removing} onClick={requestClose}>
               Отмена
             </Button>
             <Button
@@ -173,35 +131,25 @@ export function CategoriesPage({
             </Button>
           </Group>
         </Modal>
-        <Modal
+        <DiscardChangesModal
           stackId="category-discard"
-          opened={confirmClose}
-          onClose={() => setConfirmClose(false)}
-          title="Несохранённые изменения"
-        >
-          <Text>Выйти без сохранения изменений?</Text>
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={() => setConfirmClose(false)}>
-              Остаться
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirmClose(false);
-                setSelected(null);
-              }}
-            >
-              Выйти
-            </Button>
-          </Group>
-        </Modal>
+          opened={confirmDiscard}
+          onStay={stay}
+          onDiscard={discard}
+        />
       </Modal.Stack>
       {editing !== undefined && (
         <DirectoryNameForm
           initialName={editing?.name ?? ''}
-          title={editing ? 'Изменить категорию' : 'Новая категория'}
-          successMessage={editing ? 'Категория изменена' : 'Категория создана'}
-          conflictMessage={'Категория с таким названием уже существует'}
-          failureMessage={'Не удалось сохранить категорию'}
+          messages={{
+            title: editing ? 'Изменить категорию' : 'Новая категория',
+            successMessage: editing
+              ? 'Категория изменена'
+              : 'Категория создана',
+            conflictMessage:
+              'Категория с таким названием уже существует',
+            failureMessage: 'Не удалось сохранить категорию',
+          }}
           save={(name) =>
             editing
               ? update({ accessToken, id: editing.id, name }).unwrap()

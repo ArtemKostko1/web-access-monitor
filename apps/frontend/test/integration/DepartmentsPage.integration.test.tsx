@@ -314,9 +314,7 @@ it('распределяет сотрудников и удаляет подра
         return new Response(null, { status: 204 });
       }
       if (request.method === 'DELETE') {
-        expect(await request.json()).toEqual({
-          transfers: [],
-        });
+        expect(await request.text()).toBe('');
         items = items.slice(1);
         return new Response(null, { status: 204 });
       }
@@ -420,9 +418,7 @@ it('сохраняет распределение при конфликте со
             headers: { 'Content-Type': 'application/json' },
           });
         }
-        expect(await request.json()).toEqual({
-          transfers: [],
-        });
+        expect(await request.text()).toBe('');
         return new Response(null, { status: 204 });
       }
       return new Response(

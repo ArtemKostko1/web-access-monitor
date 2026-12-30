@@ -1,24 +1,19 @@
 import { Drawer } from '@mantine/core';
 import { NavLink } from 'react-router-dom';
-import { navigation } from '../../../routes/navigation';
-import { paths } from '../../../routes/paths';
+import { canAccessPath, navigation } from '../../../routes/navigation';
 import styles from './Navbar.module.css';
 
 function NavigationLinks({
   onNavigate,
-  showEmployees,
+  role,
 }: {
   onNavigate?: () => void;
-  showEmployees: boolean;
+  role?: string;
 }) {
   return (
     <nav aria-label="Основная навигация">
       {navigation
-        .filter(
-          (item) =>
-            showEmployees ||
-            (item.path !== paths.employees && item.path !== paths.departments),
-        )
+        .filter((item) => canAccessPath(item.path, role))
         .map((item) => (
           <NavLink
             key={item.path}
@@ -35,23 +30,23 @@ function NavigationLinks({
     </nav>
   );
 }
-/** Renders desktop and mobile navigation. */
+/** Renders desktop and mobile navigation for paths accessible to the account role. */
 export function Navbar({
   opened,
   onClose,
-  showEmployees,
+  role,
 }: {
   opened: boolean;
   onClose: () => void;
-  showEmployees: boolean;
+  role?: string;
 }) {
   return (
     <>
       <aside className={styles.desktop}>
-        <NavigationLinks showEmployees={showEmployees} />
+        <NavigationLinks role={role} />
       </aside>
       <Drawer opened={opened} onClose={onClose} title="Навигация" size="xs">
-        <NavigationLinks onNavigate={onClose} showEmployees={showEmployees} />
+        <NavigationLinks onNavigate={onClose} role={role} />
       </Drawer>
     </>
   );

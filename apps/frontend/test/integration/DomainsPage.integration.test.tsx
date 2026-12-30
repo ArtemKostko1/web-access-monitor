@@ -207,17 +207,24 @@ it('выбирает число доменов в футере и возвращ
       </MantineProvider>
     </Provider>,
   );
-  expect(await screen.findByLabelText('На странице')).toHaveValue('15');
-  expect(await screen.findByText('domain14.example')).toBeInTheDocument();
-  expect(screen.queryByText('domain15.example')).not.toBeInTheDocument();
-  await vi.waitFor(() =>
-    expect(requests[0]?.searchParams.get('limit')).toBe('15'),
-  );
+  const selector = await screen.findByLabelText('На странице');
+  expect(selector).toHaveValue('10');
+  expect(
+    within(selector)
+      .getAllByRole('option')
+      .map((option) => (option as HTMLOptionElement).value),
+  ).toEqual(['10', '25', '50']);
+  expect(await screen.findByText('domain9.example')).toBeInTheDocument();
+  expect(screen.queryByText('domain10.example')).not.toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(requests[0]?.searchParams.get('limit')).toBe('10');
+    expect(requests[0]?.searchParams.get('sort')).toBe('name');
+    expect(requests[0]?.searchParams.get('direction')).toBe('asc');
+  });
   await userEvent.click(await screen.findByRole('button', { name: '2' }));
   await vi.waitFor(() =>
     expect(requests.at(-1)?.searchParams.get('page')).toBe('2'),
   );
-  const selector = screen.getByLabelText('На странице');
   expect(selector.closest('footer')).not.toBeNull();
   const scroll = screen.getByRole('table').parentElement!;
   scroll.scrollTop = 100;
@@ -228,10 +235,13 @@ it('выбирает число доменов в футере и возвращ
     expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
   });
   expect(await screen.findByText('domain24.example')).toBeInTheDocument();
-  await userEvent.selectOptions(selector, '15');
-  expect(selector).toHaveValue('15');
+  await userEvent.selectOptions(selector, '50');
+  expect(selector).toHaveValue('50');
+  expect(await screen.findByText('domain49.example')).toBeInTheDocument();
+  await userEvent.selectOptions(selector, '10');
+  expect(selector).toHaveValue('10');
   await vi.waitFor(() =>
-    expect(screen.queryByText('domain15.example')).not.toBeInTheDocument(),
+    expect(screen.queryByText('domain10.example')).not.toBeInTheDocument(),
   );
 });
 
@@ -277,7 +287,7 @@ it('после удаления последнего домена переход
     },
   );
   const category = { id: 1, name: 'Не определено', isSystem: true };
-  let items = Array.from({ length: 16 }, (_, index) => ({
+  let items = Array.from({ length: 11 }, (_, index) => ({
     id: index + 1,
     name: `domain${index + 1}.com`,
     category,
@@ -287,12 +297,14 @@ it('после удаления последнего домена переход
     vi.fn(async (request: Request) => {
       if (request.url.includes('/categories')) return Response.json([category]);
       if (request.method === 'DELETE') {
-        items = items.filter((item) => item.id !== 16);
+        items = items.filter((item) => item.id !== 11);
         return new Response(null, { status: 204 });
       }
-      const page = Number(new URL(request.url).searchParams.get('page'));
+      const url = new URL(request.url);
+      const page = Number(url.searchParams.get('page'));
+      const limit = Number(url.searchParams.get('limit'));
       return Response.json({
-        items: items.slice((page - 1) * 15, page * 15),
+        items: items.slice((page - 1) * limit, page * limit),
         total: items.length,
       });
     }),
@@ -311,15 +323,16 @@ it('после удаления последнего домена переход
   );
   expect(await screen.findByText('domain1.com')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: '2' }));
-  expect(await screen.findByText('domain16.com')).toBeVisible();
+  expect(await screen.findByText('domain11.com')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Удалить домен?' });
   await userEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }),
+    within(dialog).getByRole('button', { name: 'Удалить' }),
   );
   expect(await screen.findByText('domain1.com')).toBeVisible();
 });
 
-it('отменяет сортировку доменов третьим нажатием', async () => {
+it('переключает сортировку доменов между категорией и именем без sort=id', async () => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -328,11 +341,13 @@ it('отменяет сортировку доменов третьим нажа
       disconnect() {}
     },
   );
-  const fetcher = vi.fn(async (request: Request) =>
-    request.url.includes('/categories')
-      ? Response.json([])
-      : Response.json({ items: [], total: 0 }),
-  );
+  const urls: URL[] = [];
+  const fetcher = vi.fn(async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname.includes('/categories')) return Response.json([]);
+    urls.push(url);
+    return Response.json({ items: [], total: 0 });
+  });
   vi.stubGlobal('fetch', fetcher);
   const store = configureStore({
     reducer: { [baseApi.reducerPath]: baseApi.reducer },
@@ -347,13 +362,29 @@ it('отменяет сортировку доменов третьим нажа
     </Provider>,
   );
   await screen.findByText('Данные отсутствуют');
-  const header = screen.getByRole('columnheader', { name: /Категория/ });
+  const categoryHeader = screen.getByRole('columnheader', { name: /Категория/ });
+  const nameHeader = screen.getByRole('columnheader', { name: /Домен/ });
   const button = screen.getByRole('button', { name: /Категория/ });
+  expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
   await userEvent.click(button);
-  expect(header).toHaveAttribute('aria-sort', 'ascending');
+  expect(categoryHeader).toHaveAttribute('aria-sort', 'ascending');
+  await vi.waitFor(() =>
+    expect(urls.at(-1)?.searchParams.get('sort')).toBe('category'),
+  );
   await userEvent.click(button);
-  expect(header).toHaveAttribute('aria-sort', 'descending');
+  expect(categoryHeader).toHaveAttribute('aria-sort', 'descending');
+  await vi.waitFor(() =>
+    expect(urls.at(-1)?.searchParams.get('direction')).toBe('desc'),
+  );
   await userEvent.click(button);
-  expect(header).not.toHaveAttribute('aria-sort', 'descending');
-  expect(header).not.toHaveAttribute('aria-sort', 'ascending');
+  expect(categoryHeader).not.toHaveAttribute('aria-sort');
+  expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
+  await userEvent.click(
+    screen.getByRole('button', { name: /Домен/ }),
+  );
+  await vi.waitFor(() => {
+    expect(urls.at(-1)?.searchParams.get('sort')).toBe('name');
+    expect(urls.at(-1)?.searchParams.get('direction')).toBe('desc');
+  });
+  expect(urls.every((url) => url.searchParams.get('sort') !== 'id')).toBe(true);
 });

@@ -12,27 +12,20 @@ const query = fetchBaseQuery({
 
 export const SERVER_UNAVAILABLE = 'app:server-unavailable';
 
+export interface BaseEndpointExtraOptions {
+  skipServerUnavailableEvent?: boolean;
+}
+
 export const baseApi = createApi({
   reducerPath: 'api',
-  baseQuery: async (args, api, options) => {
-    const result = await query(args, api, options);
+  baseQuery: async (
+    args,
+    api,
+    extraOptions: BaseEndpointExtraOptions & Parameters<typeof query>[2],
+  ) => {
+    const result = await query(args, api, extraOptions);
     if (
-      api.endpoint !== 'login' &&
-      api.endpoint !== 'createEmployee' &&
-      api.endpoint !== 'domains' &&
-      api.endpoint !== 'saveDomain' &&
-      api.endpoint !== 'deleteDomain' &&
-      api.endpoint !== 'categories' &&
-      api.endpoint !== 'createCategory' &&
-      api.endpoint !== 'updateCategory' &&
-      api.endpoint !== 'deleteCategory' &&
-      api.endpoint !== 'departments' &&
-      api.endpoint !== 'createDepartment' &&
-      api.endpoint !== 'updateDepartment' &&
-      api.endpoint !== 'departmentEmployees' &&
-      api.endpoint !== 'transferDepartmentEmployees' &&
-      api.endpoint !== 'deleteDepartment' &&
-      api.endpoint !== 'roles' &&
+      !extraOptions?.skipServerUnavailableEvent &&
       result.error &&
       (result.error.status === 'FETCH_ERROR' ||
         result.error.status === 'TIMEOUT_ERROR')

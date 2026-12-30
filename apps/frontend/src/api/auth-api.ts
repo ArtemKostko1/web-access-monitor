@@ -1,6 +1,6 @@
 import { baseApi } from './base-api';
 
-import type { Role } from './employees-api';
+import type { Role } from '../types/role';
 import type { LoginCredentials, AccessTokenResponse } from '../types/auth';
 
 const authApi = baseApi.injectEndpoints({
@@ -12,6 +12,7 @@ const authApi = baseApi.injectEndpoints({
       }),
     }),
     login: builder.mutation<AccessTokenResponse, LoginCredentials>({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),
     }),
     changePassword: builder.mutation<

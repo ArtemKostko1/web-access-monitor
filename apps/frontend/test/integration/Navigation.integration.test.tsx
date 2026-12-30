@@ -265,9 +265,16 @@ it.each(['EMPLOYEE', 'ADMIN', 'ANALYST'])(
     showApp();
     if (role === 'EMPLOYEE') {
       await screen.findByRole('heading', { name: 'Нет доступных разделов' });
-      expect(
-        screen.queryByRole('link', { name: 'Сотрудники' }),
-      ).not.toBeInTheDocument();
+      for (const label of [
+        'Сотрудники',
+        'Подразделения',
+        'Категории ресурсов',
+        'Домены',
+      ]) {
+        expect(
+          screen.queryByRole('link', { name: label }),
+        ).not.toBeInTheDocument();
+      }
       expect(
         fetchMock.mock.calls.some(([request]) =>
           new URL(request.url).pathname.endsWith('/users'),
@@ -275,9 +282,16 @@ it.each(['EMPLOYEE', 'ADMIN', 'ANALYST'])(
       ).toBe(false);
     } else {
       await screen.findByRole('heading', { name: 'Сотрудники' });
-      expect(
-        screen.getByRole('link', { name: 'Сотрудники' }),
-      ).toBeInTheDocument();
+      for (const label of [
+        'Сотрудники',
+        'Подразделения',
+        'Категории ресурсов',
+        'Домены',
+      ]) {
+        expect(
+          screen.getByRole('link', { name: label }),
+        ).toBeInTheDocument();
+      }
     }
   },
 );

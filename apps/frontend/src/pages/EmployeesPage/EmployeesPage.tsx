@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useRolesQuery } from '../../api/roles-api';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { Button, Group, Select, Text, TextInput } from '@mantine/core';
-import {
-  useEmployeesQuery,
-  type Employee,
-  type EmployeeQuery,
-  type Role,
-  type SortBy,
-} from '../../api/employees-api';
+import { useEmployeesQuery } from '../../api/employees-api';
+import type {
+  Employee,
+  EmployeeQuery,
+  SortBy,
+} from '../../types/employee';
+import type { Role } from '../../types/role';
+import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../../constants/pagination';
 import {
   DataTable,
   type TableColumn,
@@ -29,7 +30,7 @@ export function EmployeesPage({
   const [created, setCreated] = useState(false);
   const [query, setQuery] = useState<EmployeeQuery>({
     page: 1,
-    pageSize: 15,
+    pageSize: DEFAULT_DIRECTORY_PAGE_SIZE,
     sortBy: 'fullName',
     order: 'asc',
   });
@@ -98,6 +99,7 @@ export function EmployeesPage({
       )}
       <DataTable
         title="Сотрудники"
+        visibleRows={query.pageSize}
         scrollResetKey={`${query.page}:${query.pageSize}`}
         columns={columns}
         showEmptyState={data !== undefined && !isFetching && !isError}

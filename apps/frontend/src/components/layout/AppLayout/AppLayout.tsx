@@ -10,12 +10,12 @@ export function AppLayout({
   onLogout,
   loggingOut,
   showNavigation = true,
-  showEmployees = false,
+  role,
 }: {
   onLogout: () => void;
   loggingOut: boolean;
   showNavigation?: boolean;
-  showEmployees?: boolean;
+  role?: string;
 }) {
   const [opened, setOpened] = useState(false);
   return (
@@ -36,7 +36,7 @@ export function AppLayout({
         <Navbar
           opened={opened}
           onClose={() => setOpened(false)}
-          showEmployees={showEmployees}
+          role={role}
         />
       )}
       <MainContent>

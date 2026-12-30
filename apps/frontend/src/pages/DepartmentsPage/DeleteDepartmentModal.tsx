@@ -13,8 +13,9 @@ import {
   useDeleteDepartmentMutation,
   useDepartmentEmployeesQuery,
   useTransferDepartmentEmployeesMutation,
-  type Department,
 } from '../../api/departments-api';
+import type { Department } from '../../types/department';
+import { getApiErrorStatus, isNetworkError } from '../../api/api-error';
 
 /** Transfers selected employees immediately and allows deletion after the department is empty. */
 export function DeleteDepartmentModal({
@@ -87,7 +88,7 @@ export function DeleteDepartmentModal({
       setRefreshing(false);
     }
   };
-  const move = async () => {
+  const transferEmployees = async () => {
     if (!destination || !selected.length) return;
     try {
       await transfer({
@@ -101,24 +102,14 @@ export function DeleteDepartmentModal({
       await employees.refetch();
       notifications.show({ message: 'Сотрудники переведены', color: 'green' });
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        error.status === 409
-      ) {
+      if (getApiErrorStatus(error) === 409) {
         await Promise.all([refreshDepartments(), employees.refetch()]);
         setSelected([]);
         notifications.show({
           message: 'Состав или целевое подразделение изменились',
           color: 'red',
         });
-      } else if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR')
-      ) {
+      } else if (isNetworkError(error)) {
         setNeedsRefresh(true);
         notifications.show({
           message:
@@ -132,18 +123,13 @@ export function DeleteDepartmentModal({
         });
     }
   };
-  const save = async () => {
+  const confirmDelete = async () => {
     try {
-      await remove({ id: department.id, accessToken, transfers: [] }).unwrap();
+      await remove({ id: department.id, accessToken }).unwrap();
       notifications.show({ message: 'Подразделение удалено', color: 'green' });
       onClose();
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        error.status === 409
-      ) {
+      if (getApiErrorStatus(error) === 409) {
         await Promise.all([refreshDepartments(), employees.refetch()]);
         setSelected([]);
         notifications.show({
@@ -151,12 +137,7 @@ export function DeleteDepartmentModal({
             'Состав подразделения или целевые подразделения изменились. Проверьте распределение.',
           color: 'red',
         });
-      } else if (
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR')
-      ) {
+      } else if (isNetworkError(error)) {
         setNeedsRefresh(true);
         notifications.show({
           message:
@@ -254,7 +235,7 @@ export function DeleteDepartmentModal({
                 deleting.isLoading
               }
               loading={transferring.isLoading}
-              onClick={() => void move()}
+              onClick={() => void transferEmployees()}
             >
               Перевести
             </Button>
@@ -276,7 +257,7 @@ export function DeleteDepartmentModal({
               remaining.length > 0
             }
             loading={deleting.isLoading}
-            onClick={() => void save()}
+            onClick={() => void confirmDelete()}
           >
             Удалить подразделение
           </Button>

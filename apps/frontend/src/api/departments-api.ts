@@ -1,19 +1,10 @@
 import { baseApi } from './base-api';
+import type { Department, DepartmentEmployee } from '../types/department';
 
-export interface Department {
-  id: number;
-  name: string;
-}
-export interface DepartmentEmployee {
-  id: number;
-  fullName: string;
-  username: string;
-  roleTitle: string;
-  blocked: boolean;
-}
 const departmentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     departments: builder.query<Department[], string>({
+      extraOptions: { skipServerUnavailableEvent: true },
       providesTags: ['Departments'],
       query: (token) => ({
         url: 'departments',
@@ -24,6 +15,7 @@ const departmentsApi = baseApi.injectEndpoints({
       DepartmentEmployee[],
       { id: number; accessToken: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ id, accessToken }) => ({
         url: `departments/${id}/employees`,
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -38,6 +30,7 @@ const departmentsApi = baseApi.injectEndpoints({
         departmentId: number;
       }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ id, accessToken, ...body }) => ({
         url: `departments/${id}/transfers`,
         method: 'POST',
@@ -48,16 +41,12 @@ const departmentsApi = baseApi.injectEndpoints({
     }),
     deleteDepartment: builder.mutation<
       void,
-      {
-        id: number;
-        accessToken: string;
-        transfers: { employeeId: number; departmentId: number }[];
-      }
+      { id: number; accessToken: string }
     >({
-      query: ({ id, accessToken, transfers }) => ({
+      extraOptions: { skipServerUnavailableEvent: true },
+      query: ({ id, accessToken }) => ({
         url: `departments/${id}`,
         method: 'DELETE',
-        body: { transfers },
         headers: { Authorization: `Bearer ${accessToken}` },
       }),
       invalidatesTags: (_result, error) =>
@@ -67,6 +56,7 @@ const departmentsApi = baseApi.injectEndpoints({
       Department,
       { accessToken: string; name: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, name }) => ({
         url: 'departments',
         method: 'POST',
@@ -79,6 +69,7 @@ const departmentsApi = baseApi.injectEndpoints({
       Department,
       { accessToken: string; id: number; name: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, id, name }) => ({
         url: `departments/${id}`,
         method: 'PATCH',

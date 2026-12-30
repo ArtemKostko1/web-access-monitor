@@ -98,6 +98,27 @@ it('clears row selection when Escape is pressed', async () => {
   expect(row).toHaveAttribute('aria-selected', 'false');
 });
 
+it('passes visibleRows to the scroll container as a CSS custom property', () => {
+  render(
+    <DataTable
+      title="Список"
+      visibleRows={25}
+      columns={[
+        {
+          key: 'name',
+          title: 'Имя',
+          render: (row: { id: number; name: string }) => row.name,
+        },
+      ]}
+      records={[{ id: 1, name: 'Иван' }]}
+      recordKey={(row) => row.id}
+    />,
+  );
+  expect(screen.getByRole('table').parentElement).toHaveStyle(
+    '--visible-rows: 25',
+  );
+});
+
 it('keeps row selection when Escape closes an open dialog', async () => {
   render(
     <>

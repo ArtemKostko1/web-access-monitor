@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import styles from './DataTable.module.css';
 
 export interface TableColumn<T> {
@@ -10,7 +16,7 @@ export interface TableColumn<T> {
   onSort?: () => void;
   sortDirection?: 'asc' | 'desc';
 }
-/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, and showEmptyState controls the empty message. Row selection is toggled by clicking a row and cleared with Escape when no dialog is open. */
+/** Renders configured columns and stable record keys, forwarding header content, sorting, actions and footer controls to the caller; a changed scrollResetKey resets vertical scrolling, showEmptyState controls the empty message, and visibleRows sets the target page-size row count for CSS row sizing. Row selection is toggled by clicking a row and cleared with Escape when no dialog is open. */
 export function DataTable<T>({
   title,
   columns,
@@ -22,6 +28,7 @@ export function DataTable<T>({
   footer,
   scrollResetKey,
   showEmptyState = true,
+  visibleRows,
 }: {
   title: string;
   columns: TableColumn<T>[];
@@ -33,6 +40,7 @@ export function DataTable<T>({
   footer?: ReactNode;
   scrollResetKey?: string;
   showEmptyState?: boolean;
+  visibleRows?: number;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedKey, setSelectedKey] = useState<string | number | null>(null);
@@ -60,7 +68,15 @@ export function DataTable<T>({
         {headerAction}
       </header>
       {tools && <div className={styles.tools}>{tools}</div>}
-      <div className={styles.scroll} ref={scrollRef}>
+      <div
+        className={styles.scroll}
+        ref={scrollRef}
+        style={
+          visibleRows === undefined
+            ? undefined
+            : ({ '--visible-rows': visibleRows } as CSSProperties)
+        }
+      >
         <table className={actions ? styles.withActions : undefined}>
           <thead>
             <tr>

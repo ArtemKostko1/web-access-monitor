@@ -8,7 +8,8 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { useCreateEmployeeMutation, type Role } from '../../api/employees-api';
+import { useCreateEmployeeMutation } from '../../api/employees-api';
+import type { Role } from '../../types/role';
 import { useDepartmentsQuery } from '../../api/departments-api';
 import { useRolesQuery } from '../../api/roles-api';
 
@@ -25,7 +26,7 @@ export function RegistrationModal({
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [departmentId, setDepartmentId] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const departments = useDepartmentsQuery(accessToken);
@@ -49,7 +50,7 @@ export function RegistrationModal({
         fullName: fullName.trim(),
         username,
         departmentId: Number(departmentId),
-        role: role as Role,
+        role,
       }).unwrap();
       onSuccess(username);
     } catch (error) {
@@ -156,7 +157,7 @@ export function RegistrationModal({
               label: x.title,
             }))}
             value={role}
-            onChange={setRole}
+            onChange={(value) => setRole(value as Role | null)}
             disabled={roles.isLoading || roles.isError}
             error={roles.isError ? 'Не удалось загрузить роли' : errors.role}
           />

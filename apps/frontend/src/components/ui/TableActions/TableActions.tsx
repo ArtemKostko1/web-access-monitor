@@ -1,5 +1,6 @@
 import { ActionIcon, Group } from '@mantine/core';
 
+/** Renders edit and/or delete action buttons for a table row; each button is shown only when its handler prop is provided. */
 export function TableActions({
   onEdit,
   onDelete,

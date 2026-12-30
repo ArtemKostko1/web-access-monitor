@@ -304,11 +304,10 @@ it('удаляет категорию с выбранной заменой и о
     const { data } = useDomainsQuery({
       token: 'token',
       search: '',
-      categoryId: '',
       sort: 'name',
       direction: 'asc',
       page: 1,
-      limit: 15,
+      limit: 10,
     });
     return <span>{data?.items[0]?.category.name}</span>;
   }
@@ -355,6 +354,7 @@ it('удаляет категорию с выбранной заменой и о
     .find((element) => element.closest('tr'))!
     .closest('tr')!;
   await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+  await screen.findByRole('dialog', { name: 'Удалить категорию?' });
   await userEvent.selectOptions(screen.getByLabelText('Категория замены'), '3');
   await userEvent.click(
     screen.getByRole('button', { name: 'Подтвердить удаление' }),
@@ -429,7 +429,7 @@ it('сохраняет выбранную замену при сетевой о�
     const row = (await screen.findByText('Новости')).closest('tr')!;
     await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
     await userEvent.selectOptions(
-      screen.getByLabelText('Категория замены'),
+      await screen.findByLabelText('Категория замены'),
       '3',
     );
     await userEvent.click(

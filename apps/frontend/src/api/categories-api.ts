@@ -1,12 +1,10 @@
-﻿import { baseApi } from './base-api';
-export interface Category {
-  id: number;
-  name: string;
-  isSystem: boolean;
-}
+import { baseApi } from './base-api';
+import type { Category } from '../types/category';
+
 const categoriesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     categories: builder.query<Category[], string>({
+      extraOptions: { skipServerUnavailableEvent: true },
       providesTags: ['Categories'],
       query: (token) => ({
         url: 'categories',
@@ -17,6 +15,7 @@ const categoriesApi = baseApi.injectEndpoints({
       Category,
       { accessToken: string; name: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, name }) => ({
         url: 'categories',
         method: 'POST',
@@ -29,6 +28,7 @@ const categoriesApi = baseApi.injectEndpoints({
       void,
       { accessToken: string; id: number; replacementCategoryId?: number }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, id, replacementCategoryId }) => ({
         url: `categories/${id}`,
         method: 'DELETE',
@@ -42,6 +42,7 @@ const categoriesApi = baseApi.injectEndpoints({
       Category,
       { accessToken: string; id: number; name: string }
     >({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: ({ accessToken, id, name }) => ({
         url: `categories/${id}`,
         method: 'PATCH',

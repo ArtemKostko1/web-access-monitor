@@ -1,13 +1,10 @@
 import { baseApi } from './base-api';
-import type { Role } from './employees-api';
+import type { RoleOption } from '../types/role';
 
-export interface RoleOption {
-  code: Role;
-  title: string;
-}
 const rolesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     roles: builder.query<RoleOption[], string>({
+      extraOptions: { skipServerUnavailableEvent: true },
       query: (token) => ({
         url: 'roles',
         headers: { Authorization: `Bearer ${token}` },

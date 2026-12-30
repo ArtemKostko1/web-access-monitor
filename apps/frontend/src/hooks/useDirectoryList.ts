@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DEFAULT_DIRECTORY_PAGE_SIZE } from '../constants/pagination';
 
 /** Searches and sorts named records before paging, with optional records placed first. */
 export function useDirectoryList<T extends { name: string }>(
@@ -8,7 +9,7 @@ export function useDirectoryList<T extends { name: string }>(
   const [search, setSearchValue] = useState('');
   const [sort, setSort] = useState<'asc' | 'desc' | undefined>('asc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeValue] = useState(15);
+  const [pageSize, setPageSizeValue] = useState(DEFAULT_DIRECTORY_PAGE_SIZE);
   const setPageSize = (value: number) => {
     setPageSizeValue(value);
     setPage(1);

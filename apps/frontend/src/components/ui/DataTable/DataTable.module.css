@@ -68,9 +68,12 @@
 .scroll thead {
   height: 2.5rem;
 }
-/* Reserve the header and distribute the remaining height over 15 rows. */
+/* Distribute remaining height over the visible-rows budget, clamped to a readable row height. */
 .scroll tbody tr {
-  height: max(2rem, calc((100cqh - 2.5rem) / 15 - 1px));
+  height: max(
+    2rem,
+    calc((100cqh - 2.5rem) / var(--visible-rows, 10) - 1px)
+  );
 }
 .scroll tbody tr[aria-selected='true'] {
   background-color: var(--mantine-color-blue-1, #dbeafe);
